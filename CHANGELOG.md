@@ -45,6 +45,10 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 - **Table headings**: the Search tab's column headings are plain text over a
   line, as in a macOS table, with a chevron on the sorted column, instead of
   buttons; names no longer wrap inside the Name column.
+- **Clipboard**: pasting text copied in another app (Ctrl+V or Edit > Paste)
+  into the app's fields, and copying text out of them, now works. The app was
+  built without eframe's `clipboard` feature, so it only kept its own clipboard
+  and never reached the system's (Wayland, X11, Windows, macOS).
 
 ## 0.2.1 — 2026-11-27
 
