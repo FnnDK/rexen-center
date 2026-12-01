@@ -5,13 +5,24 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **Spacing after macOS 26**: buttons get 12 points on either side of their
+  label and are 22 points tall (egui's are 8 and 20), with 4 points
+  between rows; small text goes from 9 to 10 points, the HIG's minimum for
+  macOS (body text stays 13); controls get 6-point corners; the details
+  pane keeps 24 points from its sides and 20 above and below, the tree and
+  the notifications 12; a tab view's content starts 16 points under its
+  tabs; scroll bars keep a lane of their own 10 points from the content
+  instead of covering its edge; egui-look windows have 20-point margins;
+  dialogs keep 12 points above their buttons. The Performance tab's
+  period pull-down sits on the left and Alert Settings on the right.
 - **Performance tab as a dashboard**: the tab opens with a row of tiles (the
   newest CPU use with its line over the window, memory used of the total,
   network sent and received, disk read and written for a VM), then each
   graph in a card with its newest value, two cards a row when the tab is
   wide. The graphs lose their black background and vertical grid lines,
   fill the area under one or two lines, and label times without seconds
-  from a two-minute window. Zoom stays the original's menu.
+  from a two-minute window. Zoom stays the original's levels, as a
+  pull-down naming the period (Last 10 Minutes…).
 - **CPU graphs of many CPUs**: a host's or VM's CPU graph shows its CPUs'
   average with a band from the least to the most used CPU and the busiest
   CPU of the period dashed, instead of one tangled line per CPU. A switch

@@ -407,7 +407,8 @@ questions and messages. Open an area to see what works:
   per NIC or interface, and disk read/write per disk for VMs) drawn from
   XAPI's round-robin databases, with the original's data source names and
   units, and the VM lifecycle events (started, shut down…) as markers.
-  This console lays them out as a dashboard: tiles with the newest CPU
+  This console lays them out as a dashboard, under the period (a pull-down
+  on the left) and Alert Settings (on the right): tiles with the newest CPU
   use (and its line), memory used of the total, network sent and
   received, disk read and written, then each graph in a card (two columns
   when wide) with its newest value, a filled area, horizontal grid lines

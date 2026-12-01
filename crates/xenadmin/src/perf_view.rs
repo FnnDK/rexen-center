@@ -152,10 +152,15 @@ impl Performance {
         let p = perf_strings();
         let data = self.handle(backend, key).data();
         let mut action = None;
+        // The period on the left, as a pull-down of the original's zoom
+        // levels; the alert settings on the right.
         ui.horizontal(|ui| {
-            ui.label(RichText::new(p.hdr_performance).strong().size(15.0));
-            ui.add_space(12.0);
-            ui.menu_button(p.zoom, |ui| {
+            let zoom = crate::controls::pull_down_button(
+                ui,
+                fill(p.showing, &[("range", self.zoom.label())]),
+            )
+            .on_hover_text(p.zoom);
+            egui::Popup::menu(&zoom).show(|ui| {
                 for zoom in Zoom::ALL {
                     if ui
                         .selectable_label(self.zoom == zoom, zoom.label())
@@ -166,12 +171,13 @@ impl Performance {
                     }
                 }
             });
-            ui.label(fill(p.showing, &[("range", self.zoom.label())]));
-            ui.add_space(12.0);
-            if ui.button(p.alert_settings).clicked() {
-                action = Some(PerfAction::EditAlerts);
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(p.alert_settings).clicked() {
+                    action = Some(PerfAction::EditAlerts);
+                }
+            });
         });
+        ui.add_space(4.0);
         match &data.status {
             PerfStatus::Loading => {
                 ui.horizontal(|ui| {
@@ -548,7 +554,8 @@ fn summary(ui: &mut Ui, graphs: &[GraphData]) {
         for (cell, g) in cells.iter_mut().zip(graphs) {
             card_frame(cell).show(cell, |ui| {
                 ui.set_width(ui.available_width());
-                ui.set_min_height(SUMMARY_HEIGHT - 22.0);
+                // The tiles of the row end together (the CPU's has a line).
+                ui.set_min_height(SUMMARY_HEIGHT - 12.0);
                 ui.label(RichText::new(tile_title(g.kind)).small().weak());
                 let value = if g.needs_tools {
                     "—".to_owned()
@@ -669,8 +676,8 @@ fn card_frame(ui: &Ui) -> egui::Frame {
     egui::Frame::new()
         .fill(fill)
         .stroke(visuals.widgets.noninteractive.bg_stroke)
-        .corner_radius(10)
-        .inner_margin(egui::Margin::symmetric(12, 10))
+        .corner_radius(8)
+        .inner_margin(egui::Margin::symmetric(16, 14))
 }
 
 /// A graph's card: its title and headline, for several CPUs the switch of

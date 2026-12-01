@@ -543,7 +543,9 @@ impl XenAdminApp {
                 },
             );
         });
+        ui.add_space(4.0);
         ui.separator();
+        ui.add_space(2.0);
         match self.notifications {
             Notifications::Events => events::show(ui, state, &self.backend),
             Notifications::Alerts => {
@@ -2053,7 +2055,8 @@ impl XenAdminApp {
             self.tab = Tab::General;
         }
         crate::controls::tab_view(ui, &mut self.tab, tabs.iter().map(|t| (*t, t.title())));
-        ui.add_space(4.0);
+        // A tab view's content keeps 16 points from its tabs.
+        ui.add_space(16.0);
         if self.tab == Tab::Performance {
             let key = match subject {
                 Subject::Vm(r, _) => (conn.id, xen_core::PerfTarget::Vm(r.clone())),
@@ -2525,6 +2528,7 @@ impl XenAdminApp {
     fn apply_appearance(&mut self, ctx: &Context, preferences: &Preferences) {
         if self.applied_theme != Some(preferences.theme) {
             ctx.set_theme(crate::theme::preference(preferences.theme));
+            crate::controls::set_spacing(ctx);
             self.applied_theme = Some(preferences.theme);
         }
         if self.applied_language.as_deref() != Some(preferences.language.as_str()) {
@@ -2709,29 +2713,37 @@ impl eframe::App for XenAdminApp {
             self.last_selection = self.selection.clone();
         }
         let (mut top, mut bottom) = (Panel::top("menu"), Panel::bottom("status"));
+        let status =
+            egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(12, 4));
         if let Some(frame) = &self.window_frame {
             top = top.frame(frame.top_panel_frame(ui));
-            let status = egui::Frame::side_top_panel(ui.style());
             bottom = bottom.frame(frame.bottom_corners(ui, status));
-        } else if self.unified_title_bar.is_some() {
-            top = top.frame(UnifiedTitleBar::panel_frame(ui));
+        } else {
+            bottom = bottom.frame(status);
+            if self.unified_title_bar.is_some() {
+                top = top.frame(UnifiedTitleBar::panel_frame(ui));
+            }
         }
         top.show(ui, |ui| self.menu_bar(ui, &state));
         bottom.show(ui, |ui| self.status_bar(ui, &state));
         let mut moving = false;
         if self.events_open {
             Panel::bottom("events")
+                .frame(crate::controls::side_panel_frame(ui.style()))
                 .resizable(true)
                 .default_size(190.0)
                 .min_size(80.0)
                 .show(ui, |ui| moving = self.notifications(ui, &state));
         }
         Panel::left("tree")
+            .frame(crate::controls::side_panel_frame(ui.style()))
             .resizable(true)
             .default_size(280.0)
             .min_size(180.0)
             .show(ui, |ui| self.tree(ui, &state));
-        CentralPanel::default().show(ui, |ui| self.details(ui, &state));
+        CentralPanel::default()
+            .frame(crate::controls::central_panel_frame(ui.style()))
+            .show(ui, |ui| self.details(ui, &state));
         // Uptimes on the General tab move on their own.
         ctx.request_repaint_after(Duration::from_secs(30));
         self.connect_window(&ctx, &state);

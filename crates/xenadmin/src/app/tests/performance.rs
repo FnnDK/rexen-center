@@ -154,11 +154,15 @@ fn the_performance_tab_draws_live_graphs() {
     }
 
     // Zoom: a week.
-    click_first(&mut harness, p.zoom);
+    click_first(
+        &mut harness,
+        &crate::i18n::fill(p.showing, &[("range", p.zoom_10_minutes)]),
+    );
     settle(&mut harness);
     click_first(&mut harness, p.zoom_week);
     settle(&mut harness);
     assert_eq!(harness.state().performance.zoom, Zoom::Week);
+    // The pull-down names the period.
     harness.get_by_label(&crate::i18n::fill(p.showing, &[("range", p.zoom_week)]));
 
     // A VM: four graphs. The host's feed closes.
