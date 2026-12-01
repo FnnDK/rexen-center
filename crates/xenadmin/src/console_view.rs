@@ -508,12 +508,11 @@ impl Consoles {
         let status = view.handle.status();
         let connected = matches!(status, ConsoleStatus::Connected { .. });
         let mut requests = Requests::default();
-        ui.horizontal(|ui| {
-            if let ConsoleTarget::Host(_) = &key.1 {
-                ui.label(RichText::new(fill(t.con_host, &[("name", title)])).strong());
-            }
-            // The power-state line, clickable when the VM can be started or
-            // resumed, as the original.
+        // The power-state line, clickable when the VM can be started or
+        // resumed, as the original: centred in the console's place when
+        // there is no screen to show, or on a line of its own over the last
+        // screen while it reconnects.
+        let status_line = |ui: &mut Ui, action: &mut Option<TabAction>| {
             let vm = match &key.1 {
                 ConsoleTarget::Vm(r) => model.get(r),
                 ConsoleTarget::Host(_) => None,
@@ -522,7 +521,7 @@ impl Consoles {
                 (ConsoleStatus::NotRunning(VmPowerState::Halted), Some(vm)) => {
                     if vm.allowed_operations.contains(&VmOperations::Start) {
                         if ui.link(t.con_halted_start).clicked() {
-                            action = Some(TabAction::Vm(VmAction::Start));
+                            *action = Some(TabAction::Vm(VmAction::Start));
                         }
                     } else {
                         ui.label(t.con_halted);
@@ -531,7 +530,7 @@ impl Consoles {
                 (ConsoleStatus::NotRunning(VmPowerState::Suspended), Some(vm)) => {
                     if vm.allowed_operations.contains(&VmOperations::Resume) {
                         if ui.link(t.con_suspended_resume).clicked() {
-                            action = Some(TabAction::Vm(VmAction::Resume));
+                            *action = Some(TabAction::Vm(VmAction::Resume));
                         }
                     } else {
                         ui.label(t.con_suspended);
@@ -561,6 +560,14 @@ impl Consoles {
                     ui.label(t.con_gone);
                 }
                 (ConsoleStatus::Connected { .. }, _) => {}
+            }
+        };
+        // The toolbar: the host's name, then the console's controls at the
+        // right end. The console's state is not on this row: with the
+        // controls at the right a long line ran under them.
+        ui.horizontal(|ui| {
+            if let ConsoleTarget::Host(_) = &key.1 {
+                ui.label(RichText::new(fill(t.con_host, &[("name", title)])).strong());
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(t.con_fullscreen).clicked() {
@@ -593,12 +600,27 @@ impl Consoles {
             ) && view.handle.sessions() > 0
         {
             // While reconnecting (a reboot), the last screen stays, as in
-            // the original; a stopped VM shows only its message.
+            // the original, under the state's line.
+            if !connected {
+                ui.horizontal_wrapped(|ui| status_line(ui, &mut action));
+            }
+            let view = self.views.get_mut(key).expect("opened above");
             let r = view.show(ui, self.scale);
             requests.fullscreen |= r.fullscreen;
             requests.dock |= r.dock;
         } else {
-            ui.allocate_rect(ui.available_rect_before_wrap(), Sense::hover());
+            // No screen: the state, in the middle of the console's place.
+            let rect = ui.available_rect_before_wrap();
+            ui.allocate_rect(rect, Sense::hover());
+            ui.scope_builder(
+                egui::UiBuilder::new()
+                    .max_rect(rect)
+                    .layout(egui::Layout::top_down(egui::Align::Center)),
+                |ui| {
+                    ui.add_space((rect.height() / 2.0 - 30.0).max(0.0));
+                    status_line(ui, &mut action);
+                },
+            );
         }
         if requests.dock {
             self.toggle_dock(key);

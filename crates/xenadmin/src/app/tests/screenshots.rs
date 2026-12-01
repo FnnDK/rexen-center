@@ -687,6 +687,11 @@ fn graph_screenshots() {
     std::thread::sleep(Duration::from_secs(2));
     shoot(&mut h, &dir, "graphs-host-dark.png");
 
+    // A suspended VM's Console tab: its state in the console's place.
+    select(&mut h, Selection::Vm(conn, Ref::new("OpaqueRef:vm-legacy")));
+    tab(&mut h, tab_strings().tab_console);
+    shoot(&mut h, &dir, "console-suspended-dark.png");
+
     // The host's SRs with their usage, and an SR's usage by disk.
     let t = tab_strings();
     tab(&mut h, t.tab_storage);

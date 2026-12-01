@@ -701,25 +701,35 @@ fn graph_card(
         ui.set_width(ui.available_width());
         // The cards of a row end together (a key may take two rows).
         ui.set_min_height(height + CARD_CHROME - 20.0);
+        let views = |ui: &mut Ui, cpu_view: &mut CpuView| {
+            crate::controls::segmented(
+                ui,
+                cpu_view,
+                [
+                    (CpuView::Average, p.cpu_view_average),
+                    (CpuView::PerCpu, p.cpu_view_per_cpu),
+                    (CpuView::HeatMap, p.cpu_view_heat_map),
+                ],
+            );
+        };
+        // The views' switch at the title row's right end, or under the
+        // title in a narrow card (on one row they would run into each
+        // other).
+        let switch_beside = g.many_cpus() && ui.available_width() >= 480.0;
         ui.horizontal(|ui| {
             ui.label(RichText::new(graph_title(g.kind)).strong());
             if !g.needs_tools {
                 ui.label(RichText::new(g.headline_text()).weak());
             }
-            if g.many_cpus() {
+            if switch_beside {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    crate::controls::segmented(
-                        ui,
-                        cpu_view,
-                        [
-                            (CpuView::Average, p.cpu_view_average),
-                            (CpuView::PerCpu, p.cpu_view_per_cpu),
-                            (CpuView::HeatMap, p.cpu_view_heat_map),
-                        ],
-                    );
+                    views(ui, cpu_view);
                 });
             }
         });
+        if g.many_cpus() && !switch_beside {
+            views(ui, cpu_view);
+        }
         if g.needs_tools {
             ui.label(RichText::new(p.graph_needs_tools).weak());
             return;

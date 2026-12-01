@@ -5,6 +5,12 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **Console state off the toolbar**: a VM's console state (suspended, halted,
+  looking for the console…) no longer shares a row with the console's
+  controls, where a long line ran under them. With no screen to show it sits
+  in the middle of the console's place, with its link (Click here to resume
+  it); while a console reconnects it is on its own line over the last
+  screen.
 - **Spacing after macOS 26**: buttons get 12 points on either side of their
   label and are 22 points tall (egui's are 8 and 20), with 4 points
   between rows; small text goes from 9 to 10 points, the HIG's minimum for
