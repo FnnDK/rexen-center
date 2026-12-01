@@ -808,6 +808,7 @@ impl XenAdminApp {
         let s = strings();
         let selected_conn = self.selected_conn_id(state);
         ui.menu_button(s.menu_file, |ui| {
+            crate::controls::menu_padding(ui);
             if ui.button(s.menu_connect).clicked() {
                 self.actions.push(Action::OpenConnect {
                     server: String::new(),
@@ -852,6 +853,7 @@ impl XenAdminApp {
             }
         });
         ui.menu_button(s.menu_view, |ui| {
+            crate::controls::menu_padding(ui);
             ui.checkbox(&mut self.events_open, s.menu_events);
             ui.separator();
             let mut prefs = state.settings.preferences.clone();
@@ -865,6 +867,7 @@ impl XenAdminApp {
             }
         });
         ui.menu_button(pool_strings().menu_pool, |ui| {
+            crate::controls::menu_padding(ui);
             let Some((conn, entries)) = self.pool_menu(state) else {
                 ui.add_enabled(false, Button::new(ops_strings().host_menu_empty));
                 return;
@@ -872,6 +875,7 @@ impl XenAdminApp {
             self.ops.menu(ui, conn, None, entries, false, &self.backend);
         });
         ui.menu_button(s.menu_vm, |ui| {
+            crate::controls::menu_padding(ui);
             let Some((conn, entries, vm)) = self.vm_menu(state) else {
                 ui.add_enabled(false, Button::new(ops_strings().host_menu_empty));
                 return;
@@ -881,6 +885,7 @@ impl XenAdminApp {
                 .menu(ui, conn, vm_arg, entries, false, &self.backend);
         });
         ui.menu_button(ops_strings().menu_server, |ui| {
+            crate::controls::menu_padding(ui);
             match self.server_menu(state) {
                 Some((conn, entries)) => {
                     self.ops.menu(ui, conn, None, entries, false, &self.backend);
@@ -891,6 +896,7 @@ impl XenAdminApp {
             }
         });
         ui.menu_button(sr_strings().menu_storage, |ui| {
+            crate::controls::menu_padding(ui);
             let Some((conn, entries)) = self.storage_menu(state) else {
                 ui.add_enabled(false, Button::new(ops_strings().host_menu_empty));
                 return;
@@ -898,12 +904,14 @@ impl XenAdminApp {
             self.ops.menu(ui, conn, None, entries, false, &self.backend);
         });
         ui.menu_button(s.menu_tools, |ui| {
+            crate::controls::menu_padding(ui);
             if ui.button(s.menu_options).clicked() {
                 self.options_open = true;
                 ui.close();
             }
         });
         ui.menu_button(s.menu_help, |ui| {
+            crate::controls::menu_padding(ui);
             if ui
                 .add_enabled(
                     self.update.enabled(),
@@ -1442,6 +1450,7 @@ impl XenAdminApp {
                 );
             }
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 if conn.status.is_connected()
                     && let Some((pool, _)) = conn.model.pool()
                 {
@@ -1523,6 +1532,7 @@ impl XenAdminApp {
             let response = self.tree_label(ui, Selection::Sr(conn.id, sr.sr_ref.clone()), &sr.name);
             if conn.model.srs.contains_key(&sr.sr_ref) {
                 response.context_menu(|ui| {
+                    crate::controls::menu_padding(ui);
                     let object = ObjKey::Sr(conn.id, sr.sr_ref.clone());
                     let entries = ops_ui::object_entries(&self.backend.state(), conn, &object);
                     self.ops.menu(ui, conn, None, entries, true, &self.backend);
@@ -1576,7 +1586,10 @@ impl XenAdminApp {
                     .weak()
                     .italics(),
             );
-            response.context_menu(|ui| self.connection_menu(ui, conn));
+            response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
+                self.connection_menu(ui, conn);
+            });
         });
     }
 
@@ -1596,6 +1609,7 @@ impl XenAdminApp {
                 self.actions.push(Action::Send(connect_saved(server)));
             }
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 self.saved_buttons(ui, server);
             });
         });
@@ -1758,6 +1772,7 @@ impl XenAdminApp {
     fn vm_context_menu(&mut self, response: &egui::Response, conn: &ConnectionView, vm: &TreeVm) {
         if let Some(record) = conn.model.vms.get(&vm.vm_ref) {
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 let object = ObjKey::Vm(conn.id, vm.vm_ref.clone());
                 let entries = ops_ui::object_entries(&self.backend.state(), conn, &object);
                 self.ops.menu(
@@ -1790,6 +1805,7 @@ impl XenAdminApp {
     ) {
         if conn.model.hosts.contains_key(host) {
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 let object = ObjKey::Host(conn.id, host.clone());
                 let entries = ops_ui::object_entries(&self.backend.state(), conn, &object);
                 self.ops.menu(ui, conn, None, entries, true, &self.backend);

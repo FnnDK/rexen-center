@@ -161,6 +161,7 @@ impl Performance {
             )
             .on_hover_text(p.zoom);
             egui::Popup::menu(&zoom).show(|ui| {
+                crate::controls::menu_padding(ui);
                 for zoom in Zoom::ALL {
                     if ui
                         .selectable_label(self.zoom == zoom, zoom.label())

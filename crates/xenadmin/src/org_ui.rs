@@ -443,8 +443,12 @@ impl OrgUi {
             s.nav_more,
             more_on,
             |ui| {
+                // A section's title, in line with its items' text.
                 let heading = |ui: &mut Ui, text: &str| {
-                    ui.label(egui::RichText::new(text).small().weak());
+                    ui.horizontal(|ui| {
+                        ui.add_space(ui.spacing().button_padding.x);
+                        ui.label(egui::RichText::new(text).small().weak());
+                    });
                 };
                 heading(ui, s.nav_organization);
                 for (v, label) in [
@@ -559,6 +563,7 @@ impl OrgUi {
                     &mut self.drop_hint,
                 );
                 r.context_menu(|ui| {
+                    crate::controls::menu_padding(ui);
                     if ui.button(s.new_folder).clicked() {
                         self.dialog = Some(OrgDialog::NewFolder {
                             parent: "/".into(),
@@ -572,6 +577,7 @@ impl OrgUi {
                 && let Some((Some(c), search)) = self.saved_search(&w)
             {
                 r.context_menu(|ui| {
+                    crate::controls::menu_padding(ui);
                     if ui.button(s.delete).clicked() {
                         self.dialog = Some(OrgDialog::DeleteSearch {
                             connection: c,
@@ -689,6 +695,7 @@ impl OrgUi {
             );
             if has_context_menu(state, n, parent_folder, parent_group, in_org_view) {
                 r.context_menu(|ui| {
+                    crate::controls::menu_padding(ui);
                     me.context_menu(
                         ui,
                         state,

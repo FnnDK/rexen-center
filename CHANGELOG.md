@@ -13,7 +13,10 @@ All notable changes to ReXen Center. Versions follow the workspace version in
   the notifications 12; a tab view's content starts 16 points under its
   tabs; scroll bars keep a lane of their own 10 points from the content
   instead of covering its edge; egui-look windows have 20-point margins;
-  dialogs keep 12 points above their buttons. The Performance tab's
+  dialogs keep 12 points above their buttons. Menus draw their items as
+  the Mac's: the label 10 points inside its highlight, the rows next to
+  each other, the highlight 5 points from the menu's edge (egui gave menu
+  items 2 points whatever the window's spacing). The Performance tab's
   period pull-down sits on the left and Alert Settings on the right.
 - **Performance tab as a dashboard**: the tab opens with a row of tiles (the
   newest CPU use with its line over the window, memory used of the total,

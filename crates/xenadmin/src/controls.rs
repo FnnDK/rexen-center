@@ -370,7 +370,10 @@ where
     segments.push(Segment::new(None, menu_label.into(), menu_on));
     let (changed, menu_response) = Segments::build(ui, segments, Some(width)).show(ui, selected);
     if let Some(response) = menu_response {
-        egui::Popup::menu(&response).show(menu);
+        egui::Popup::menu(&response).show(|ui| {
+            menu_padding(ui);
+            menu(ui);
+        });
     }
     changed
 }
@@ -700,7 +703,8 @@ pub fn set_spacing(ctx: &egui::Context) {
         spacing.button_padding = vec2(12.0, 3.0);
         spacing.interact_size.y = 22.0;
         spacing.item_spacing = vec2(8.0, 4.0);
-        spacing.menu_margin = egui::Margin::same(8);
+        // A menu's highlight keeps 5 points from its edge.
+        spacing.menu_margin = egui::Margin::same(5);
         spacing.window_margin = egui::Margin::same(20);
         spacing.scroll = egui::style::ScrollStyle {
             bar_inner_margin: 10.0,
@@ -725,6 +729,17 @@ pub fn set_spacing(ctx: &egui::Context) {
             w.corner_radius = egui::CornerRadius::same(6);
         }
     });
+}
+
+/// A menu's items as the Mac draws them: the label 10 points inside its
+/// highlight, the rows about 22 points tall and next to each other (a
+/// separator then takes about 10 points). egui gives every menu a style of
+/// its own, with 2 points around an item's label whatever the window's
+/// spacing, so each menu calls this first.
+pub fn menu_padding(ui: &mut Ui) {
+    let spacing = ui.spacing_mut();
+    spacing.button_padding = vec2(10.0, 3.0);
+    spacing.item_spacing.y = 2.0;
 }
 
 /// The margins of the window's panels: the tree beside, the details in the

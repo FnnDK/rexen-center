@@ -1958,6 +1958,7 @@ impl DrWizard {
         ui.horizontal(|ui| {
             ui.add_enabled_ui(!busy, |ui| {
                 ui.menu_button(s.find_srs, |ui| {
+                    crate::controls::menu_padding(ui);
                     if ui.button(s.find_hba).clicked() {
                         self.hba_scan = true;
                         ui.close();
