@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use egui::{Color32, RichText, Ui};
+use egui::{RichText, Ui};
 use egui_plot::{GridMark, Line, Plot, PlotPoints, VLine};
 use xapi::DataSourceRecord;
 use xen_core::alerts;
@@ -20,6 +20,7 @@ use xen_core::{BackendHandle, Command, ConnectionId, ConnectionModel, Connection
 use xen_rrd::Archives;
 
 use crate::i18n::fill;
+use crate::perf_chart::{self, CpuView, LegendItem, LegendState, Series, Swatch};
 use crate::perf_strings::perf_strings;
 
 /// Which performance feed: connection and object.
@@ -85,10 +86,11 @@ pub enum PerfAction {
     EditAlerts,
 }
 
-/// Open performance feeds and the zoom.
+/// Open performance feeds, the zoom and how a CPU graph shows its CPUs.
 pub struct Performance {
     open: HashMap<PerfKey, PerfHandle>,
     pub zoom: Zoom,
+    pub cpu_view: CpuView,
 }
 
 impl Default for Performance {
@@ -96,14 +98,17 @@ impl Default for Performance {
         Self {
             open: HashMap::new(),
             zoom: Zoom::TenMinutes,
+            cpu_view: CpuView::default(),
         }
     }
 }
 
-/// Height of a graph (`GraphList.GRAPH_HEIGHT`).
+/// The least height of a graph's plot (`GraphList.GRAPH_HEIGHT`); the
+/// graphs share the tab's height above it.
 const GRAPH_HEIGHT: f32 = 150.0;
-/// Width of a graph's key (`GraphList.KEY_WIDTH`).
-const KEY_WIDTH: f32 = 200.0;
+/// What a graph takes besides its plot: its title, a row or two of key and
+/// the space under it.
+const GRAPH_CHROME: f32 = 80.0;
 
 impl Performance {
     /// Closes the feeds that are not shown any more.
@@ -198,12 +203,27 @@ impl Performance {
             .into_iter()
             .filter(|(t, _)| *t >= from && *t <= to)
             .collect();
+        // The graphs share the tab's height, none lower than GRAPH_HEIGHT.
+        let height = ((ui.available_height() - 8.0) / graphs.len().max(1) as f32 - GRAPH_CHROME)
+            .max(GRAPH_HEIGHT);
         egui::ScrollArea::vertical()
             .id_salt("perf-scroll")
             .auto_shrink(false)
             .show(ui, |ui| {
                 for (i, graph) in graphs.iter().enumerate() {
-                    graph_ui(ui, model, key, &data, graph, i, from, to, &events);
+                    graph_ui(
+                        ui,
+                        model,
+                        key,
+                        &data,
+                        graph,
+                        i,
+                        from,
+                        to,
+                        &events,
+                        &mut self.cpu_view,
+                        height,
+                    );
                     ui.add_space(10.0);
                 }
                 if !events.is_empty() {
@@ -366,9 +386,6 @@ fn graph_unit(graph: &GraphDef, sources: &[DataSourceRecord]) -> Unit {
         .unwrap_or(Unit::Plain)
 }
 
-/// One line of a graph: its name, colour and the segments between gaps.
-type Series = (String, Color32, Vec<Vec<[f64; 2]>>);
-
 #[allow(clippy::too_many_arguments)]
 fn graph_ui(
     ui: &mut Ui,
@@ -380,9 +397,10 @@ fn graph_ui(
     from: i64,
     to: i64,
     events: &[(i64, String)],
+    cpu_view: &mut CpuView,
+    height: f32,
 ) {
     let p = perf_strings();
-    ui.label(RichText::new(graph_title(graph.kind)).strong());
     let unit = graph_unit(graph, &data.sources);
     // A VM without its guest agent reports no free memory.
     let needs_tools = graph.kind == GraphKind::Memory
@@ -397,6 +415,7 @@ fn graph_ui(
             .series(xen_rrd::Interval::OneDay, "memory_internal_free")
             .is_empty();
     if needs_tools {
+        ui.label(RichText::new(graph_title(graph.kind)).strong());
         ui.label(RichText::new(p.graph_needs_tools).weak());
         return;
     }
@@ -426,28 +445,116 @@ fn graph_ui(
         ));
     }
     let empty = lines.iter().all(|l| l.2.is_empty());
-    // The memory graph spans the whole memory, as the original's
-    // (`DataSet.GetMemoryMax`): the newest total.
-    let total = match graph.kind {
-        GraphKind::Memory => graph
-            .sources
-            .iter()
-            .find(|s| !performance::is_drawn(s))
-            .and_then(|s| {
-                let (_, factor) = performance::unit_of(s, &data.sources);
-                data.archives
-                    .points(s, from, to)
-                    .iter()
-                    .rev()
-                    .find(|p| p.1.is_finite())
-                    .map(|p| p.1 * factor)
-            }),
-        _ => None,
-    };
-    let span = to - from;
+    let many_cpus = graph.kind == GraphKind::Cpu && lines.len() > 1;
+
+    // The title, and how a graph of several CPUs shows them.
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(graph_title(graph.kind)).strong());
+        if many_cpus {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                crate::controls::segmented(
+                    ui,
+                    cpu_view,
+                    [
+                        (CpuView::Average, p.cpu_view_average),
+                        (CpuView::PerCpu, p.cpu_view_per_cpu),
+                        (CpuView::HeatMap, p.cpu_view_heat_map),
+                    ],
+                );
+            });
+        }
+    });
+
     let id = format!("perf-graph-{}-{index}", key.0);
-    let mut plot = Plot::new(id)
-        .height(GRAPH_HEIGHT)
+    if many_cpus && *cpu_view == CpuView::PerCpu {
+        perf_chart::per_cpu_grid(ui, &lines, from as f64, to as f64, 100.0, |v| {
+            value_text(unit, v)
+        });
+    } else if many_cpus && *cpu_view == CpuView::HeatMap {
+        heat_map(ui, &id, &lines, from, to, height);
+    } else {
+        // The memory graph spans the whole memory, as the original's
+        // (`DataSet.GetMemoryMax`): the newest total.
+        let total = match graph.kind {
+            GraphKind::Memory => graph
+                .sources
+                .iter()
+                .find(|s| !performance::is_drawn(s))
+                .and_then(|s| {
+                    let (_, factor) = performance::unit_of(s, &data.sources);
+                    data.archives
+                        .points(s, from, to)
+                        .iter()
+                        .rev()
+                        .find(|p| p.1.is_finite())
+                        .map(|p| p.1 * factor)
+                }),
+            _ => None,
+        };
+        let mut plot = base_plot(&id, from, to, unit, height);
+        plot = match (unit, total) {
+            (Unit::Percent, _) => plot.include_y(100.0),
+            (_, Some(total)) => plot.include_y(total.max(max_y)),
+            _ => plot.include_y(max_y * 1.05).include_y(1.0),
+        };
+        let legend_id = ui.make_persistent_id(("perf-legend", &id));
+        let state = LegendState::load(ui, legend_id);
+        let event_color = crate::theme::muted(ui.visuals());
+        let vlines = |plot_ui: &mut egui_plot::PlotUi<'_>| {
+            for (t, name) in events {
+                plot_ui.vline(
+                    VLine::new(crate::alerts_view::message_title(name), *t as f64)
+                        .color(event_color)
+                        .width(1.0),
+                );
+            }
+        };
+        let items = if many_cpus {
+            average_graph(ui, plot, &lines, &state, unit, vlines)
+        } else {
+            let items = lines
+                .iter()
+                .map(|l| LegendItem {
+                    key: l.0.clone(),
+                    name: l.0.clone(),
+                    color: l.1,
+                    swatch: Swatch::Line,
+                    value: perf_chart::newest(l)
+                        .map(|v| value_text(unit, v))
+                        .unwrap_or_default(),
+                })
+                .collect();
+            plot.show(ui, |plot_ui| {
+                for (name, color, segments) in &lines {
+                    if !state.shown(name) {
+                        continue;
+                    }
+                    let (color, width) = state.style(name, *color, 1.5);
+                    for segment in segments {
+                        plot_ui.line(
+                            Line::new(name.clone(), PlotPoints::new(segment.clone()))
+                                .color(color)
+                                .width(width),
+                        );
+                    }
+                }
+                vlines(plot_ui);
+            });
+            items
+        };
+        perf_chart::legend(ui, legend_id, &items);
+    }
+    if empty && data.status != PerfStatus::Loading {
+        ui.label(RichText::new(p.graph_no_data).weak());
+    }
+}
+
+/// A graph's plot with the window's axes: times along `from`..`to`,
+/// values in `unit`, `height` tall and not moved by the pointer.
+fn base_plot<'a>(id: &str, from: i64, to: i64, unit: Unit, height: f32) -> Plot<'a> {
+    let span = to - from;
+    Plot::new(id)
+        .height(height)
         .allow_drag(false)
         .allow_zoom(false)
         .allow_scroll(false)
@@ -470,58 +577,185 @@ fn graph_ui(
                 value_text(unit, position.y)
             )),
             egui_plot::HoverPosition::Elsewhere { .. } => None,
+        })
+}
+
+/// Several CPUs as their average, the band from the least to the most used
+/// CPU at each moment, and the busiest CPU of the period, dashed; returns
+/// the key's entries.
+fn average_graph<'a>(
+    ui: &mut Ui,
+    plot: Plot<'a>,
+    lines: &[Series],
+    state: &LegendState,
+    unit: Unit,
+    vlines: impl FnOnce(&mut egui_plot::PlotUi<'a>) + 'a,
+) -> Vec<LegendItem> {
+    let p = perf_strings();
+    let aggregate = perf_chart::aggregate(lines);
+    let average = crate::theme::series(ui.visuals(), 0);
+    let busy = crate::theme::series(ui.visuals(), 1);
+    let busiest = aggregate.busiest.map(|i| lines[i].clone());
+    let newest = aggregate.newest();
+    let mut items = vec![
+        LegendItem {
+            key: "average".into(),
+            name: p.legend_average.into(),
+            color: average,
+            swatch: Swatch::Line,
+            value: newest
+                .map(|(_, mean, _)| value_text(unit, mean))
+                .unwrap_or_default(),
+        },
+        LegendItem {
+            key: "range".into(),
+            name: p.legend_range.into(),
+            color: average,
+            swatch: Swatch::Band,
+            value: newest
+                .map(|(min, _, max)| {
+                    format!("{} – {}", value_text(unit, min), value_text(unit, max))
+                })
+                .unwrap_or_default(),
+        },
+    ];
+    if let Some(b) = &busiest {
+        items.push(LegendItem {
+            key: "busiest".into(),
+            name: fill(p.legend_busiest, &[("cpu", &b.0)]),
+            color: busy,
+            swatch: Swatch::Line,
+            value: perf_chart::newest(b)
+                .map(|v| value_text(unit, v))
+                .unwrap_or_default(),
         });
-    plot = match (unit, total) {
-        (Unit::Percent, _) => plot.include_y(100.0),
-        (_, Some(total)) => plot.include_y(total.max(max_y)),
-        _ => plot.include_y(max_y * 1.05).include_y(1.0),
-    };
-    // The plot, and its key on the right (`DataKey`, 200 px wide).
-    let key_width = KEY_WIDTH.min(ui.available_width() / 3.0);
-    let plot_width = (ui.available_width() - key_width - 12.0).max(200.0);
-    let keys: Vec<(String, Color32)> = lines.iter().map(|l| (l.0.clone(), l.1)).collect();
-    ui.horizontal_top(|ui| {
-        let event_color = crate::theme::muted(ui.visuals());
-        plot.width(plot_width).show(ui, |plot_ui| {
-            for (name, color, segments) in lines {
-                for segment in segments {
-                    plot_ui.line(
-                        Line::new(name.clone(), PlotPoints::new(segment))
-                            .color(color)
-                            .width(1.5),
-                    );
-                }
-            }
-            for (t, name) in events {
-                plot_ui.vline(
-                    VLine::new(crate::alerts_view::message_title(name), *t as f64)
-                        .color(event_color)
-                        .width(1.0),
+    }
+    let (range_color, _) = state.style("range", average, 1.0);
+    let (average_color, average_width) = state.style("average", average, 2.0);
+    let (busy_color, busy_width) = state.style("busiest", busy, 1.0);
+    let (show_range, show_average, show_busiest) = (
+        state.shown("range"),
+        state.shown("average"),
+        state.shown("busiest"),
+    );
+    let (range_name, average_name) = (p.legend_range, p.legend_average);
+    plot.show(ui, move |plot_ui| {
+        for s in &aggregate.segments {
+            if show_range {
+                plot_ui.add(
+                    egui_plot::FilledArea::new(range_name, &s.times, &s.min, &s.max)
+                        .fill_color(range_color.gamma_multiply(0.22))
+                        .allow_hover(false),
                 );
             }
-        });
-        ui.vertical(|ui| {
-            ui.set_width(key_width);
-            egui::ScrollArea::vertical()
-                .id_salt(("perf-key", key.0, index))
-                .max_height(GRAPH_HEIGHT)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    for (name, color) in keys {
-                        ui.horizontal(|ui| {
-                            let (rect, _) = ui
-                                .allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-                            ui.painter().rect_filled(rect, 2.0, color);
-                            ui.add(egui::Label::new(name.as_str()).truncate())
-                                .on_hover_text(name.as_str());
-                        });
-                    }
-                });
-        });
+        }
+        if show_busiest && let Some((name, _, segments)) = busiest {
+            for segment in segments {
+                plot_ui.line(
+                    Line::new(name.clone(), PlotPoints::new(segment))
+                        .color(busy_color)
+                        .width(busy_width)
+                        .style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                );
+            }
+        }
+        if show_average {
+            for s in &aggregate.segments {
+                let points: Vec<[f64; 2]> =
+                    s.times.iter().zip(&s.mean).map(|(t, v)| [*t, *v]).collect();
+                plot_ui.line(
+                    Line::new(average_name, PlotPoints::new(points))
+                        .color(average_color)
+                        .width(average_width),
+                );
+            }
+        }
+        vlines(plot_ui);
     });
-    if empty && data.status != PerfStatus::Loading {
-        ui.label(RichText::new(p.graph_no_data).weak());
-    }
+    items
+}
+
+/// Several CPUs as a heat map: a row per CPU, the first at the top, each
+/// moment coloured by its use, with the times of the other graphs.
+fn heat_map(ui: &mut Ui, id: &str, lines: &[Series], from: i64, to: i64, height: f32) {
+    let p = perf_strings();
+    let step = perf_chart::lines_step(lines);
+    let start = from as f64;
+    let (rows, columns) = perf_chart::heat_rows(lines, start, to as f64, step);
+    let count = rows.len();
+    // The heat map's rows count from the bottom: the last CPU first.
+    let values: Vec<f64> = rows.iter().rev().flatten().copied().collect();
+    let base = crate::theme::series(ui.visuals(), 0);
+    let names: Vec<String> = lines.iter().map(|l| l.0.clone()).collect();
+    let every = count.div_ceil(8).max(1);
+    let span = to - from;
+    let (axis_names, hover_names) = (names.clone(), names);
+    let row_at = move |y: f64| -> Option<usize> {
+        let r = y.floor();
+        (r >= 0.0 && (r as usize) < count).then(|| count - 1 - r as usize)
+    };
+    let plot = Plot::new(id)
+        .height(height.max(count as f32 * 6.0 + 40.0))
+        .allow_drag(false)
+        .allow_zoom(false)
+        .allow_scroll(false)
+        .allow_boxed_zoom(false)
+        .allow_double_click_reset(false)
+        .include_x(start)
+        .include_x(to as f64)
+        .include_y(0.0)
+        .include_y(count as f64)
+        .set_margin_fraction(egui::vec2(0.0, 0.0))
+        .show_grid([true, false])
+        .x_grid_spacer(time_grid)
+        .x_axis_formatter(move |mark: GridMark, _| axis_time(mark.value as i64, span))
+        .y_grid_spacer(move |_| {
+            (0..count)
+                .filter(|c| c % every == 0)
+                .map(|c| GridMark {
+                    value: (count - 1 - c) as f64 + 0.5,
+                    step_size: every as f64,
+                })
+                .collect()
+        })
+        .y_axis_formatter(move |mark: GridMark, _| {
+            row_at(mark.value)
+                .and_then(|r| axis_names.get(r).cloned())
+                .unwrap_or_default()
+        })
+        .label_formatter(move |hover| {
+            let position = match hover {
+                egui_plot::HoverPosition::NearDataPoint { position, .. }
+                | egui_plot::HoverPosition::Elsewhere { position } => position,
+            };
+            let row = row_at(position.y)?;
+            let column = ((position.x - start) / step).floor();
+            if column < 0.0 || column as usize >= columns {
+                return None;
+            }
+            let v = rows[row][column as usize];
+            let time = start + column * step;
+            Some(format!(
+                "{}\n{}\n{}",
+                hover_names.get(row)?,
+                xen_core::format::datetime_utc(time as i64, true),
+                if v.is_finite() {
+                    value_text(Unit::Percent, v)
+                } else {
+                    "—".to_owned()
+                }
+            ))
+        });
+    plot.show(ui, |plot_ui| {
+        plot_ui.add(
+            egui_plot::Heatmap::new(values, columns)
+                .at(egui_plot::PlotPoint::new(start, 0.0))
+                .tile_size(step as f32, 1.0)
+                .show_labels(false)
+                .custom_mapping(Box::new(move |v| perf_chart::heat_color(base, v, 100.0))),
+        );
+    });
+    perf_chart::heat_key(ui, base, p.heat_low, p.heat_high);
 }
 
 /// Time-friendly grid steps (seconds), finest first.

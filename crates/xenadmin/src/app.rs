@@ -2295,6 +2295,10 @@ impl XenAdminApp {
                     }
                 }
                 (Tab::SrStorage, Subject::Sr(r, sr)) => {
+                    if let Some(usage) = tabs::storage::sr_usage_parts(ctx, sr) {
+                        tabs::render::sr_usage_bar(ui, &usage);
+                        ui.add_space(8.0);
+                    }
                     ui.horizontal(|ui| {
                         self.storage
                             .rescan_button(ui, conn, r, sr, &mut self.ops, &self.backend);

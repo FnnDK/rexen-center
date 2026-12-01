@@ -30,6 +30,17 @@ string_table! {
     graph_disk = "Disk Performance",
     graph_loading = "Loading Data...",
     graph_no_data = "No data available",
+    /// How a CPU graph of several CPUs shows them (this console's own).
+    cpu_view_average = "Average",
+    cpu_view_per_cpu = "Per CPU",
+    cpu_view_heat_map = "Heat Map",
+    /// The key of the CPU graph's average view.
+    legend_average = "Average",
+    legend_range = "Range across CPUs",
+    legend_busiest = "Busiest: {cpu}",
+    /// The ends of the heat map's colour key.
+    heat_low = "0%",
+    heat_high = "100%",
     graph_needs_tools = "To view memory data for this VM, you need to install XCP-ng VM Tools",
     perf_not_running = "This VM is not running: the graphs show the data recorded until it stopped.",
     perf_disconnected = "The server is not connected.",

@@ -628,3 +628,72 @@ fn alignment_screenshots() {
     }
     std::fs::write(dir.join("alignment.tsv"), rects).expect("write alignment.tsv");
 }
+
+/// The Performance tab of a VM with 24 vCPUs in its three CPU views and a
+/// host's, dark: for checking the graphs and their keys by eye.
+///
+/// ```text
+/// REXEN_SCREENSHOTS_DIR=/some/dir cargo test -p xenadmin \
+///   --features readme-screenshots graph_screenshots -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "writes graph screenshots to REXEN_SCREENSHOTS_DIR (mock server only)"]
+fn graph_screenshots() {
+    use crate::perf_chart::CpuView;
+    let dir =
+        PathBuf::from(std::env::var("REXEN_SCREENSHOTS_DIR").expect("set REXEN_SCREENSHOTS_DIR"));
+    std::fs::create_dir_all(&dir).expect("the screenshot folder");
+    let runtime = runtime();
+    let server = runtime.block_on(MockServer::start(false));
+    server.set_field(
+        "vm",
+        "OpaqueRef:vm-web",
+        "VCPUs_at_startup",
+        serde_json::json!("24"),
+    );
+    let p = perf_strings();
+    let mut h = screenshot_harness(&runtime);
+    set_theme(&mut h, ThemeSetting::Dark);
+    connect_through_dialog(&mut h, &server.address(), xapi_mock::PASSWORD);
+    step_until(&mut h, "tree", |h| {
+        h.query_by_label("Lab Pool").is_some()
+            && first_conn(h).is_some_and(|c| c.status.is_connected())
+    });
+    let conn = first_conn(&h).unwrap().id;
+
+    select(&mut h, Selection::Vm(conn, Ref::new("OpaqueRef:vm-web")));
+    tab(&mut h, p.tab_performance);
+    step_until(&mut h, "graphs", |h| {
+        h.query_by_label(p.graph_cpu).is_some()
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    for (view, name) in [
+        (CpuView::Average, "average"),
+        (CpuView::PerCpu, "per-cpu"),
+        (CpuView::HeatMap, "heat-map"),
+    ] {
+        h.state_mut().performance.cpu_view = view;
+        shoot(&mut h, &dir, &format!("graphs-vm-{name}-dark.png"));
+    }
+    h.state_mut().performance.cpu_view = CpuView::Average;
+
+    select(
+        &mut h,
+        Selection::Host(conn, Ref::new("OpaqueRef:host-0001")),
+    );
+    step_until(&mut h, "host graphs", |h| {
+        h.query_by_label(p.graph_network).is_some()
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    shoot(&mut h, &dir, "graphs-host-dark.png");
+
+    // The host's SRs with their usage, and an SR's usage by disk.
+    let t = tab_strings();
+    tab(&mut h, t.tab_storage);
+    shoot(&mut h, &dir, "storage-host-dark.png");
+    select(&mut h, Selection::Sr(conn, Ref::new("OpaqueRef:sr-nfs")));
+    tab(&mut h, t.tab_storage);
+    shoot(&mut h, &dir, "storage-sr-dark.png");
+    set_theme(&mut h, ThemeSetting::Light);
+    shoot(&mut h, &dir, "storage-sr-light.png");
+}

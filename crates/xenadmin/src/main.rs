@@ -61,6 +61,7 @@ mod org_strings;
 mod org_ui;
 mod ovf_strings;
 mod ovf_ui;
+mod perf_chart;
 mod perf_strings;
 mod perf_view;
 mod perfmon_ui;

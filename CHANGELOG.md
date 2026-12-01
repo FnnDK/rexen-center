@@ -5,6 +5,25 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **CPU graphs of many CPUs**: a host's or VM's CPU graph shows its CPUs'
+  average with a band from the least to the most used CPU and the busiest
+  CPU of the period dashed, instead of one tangled line per CPU. A switch
+  in the graph's title shows one small graph per CPU (with its current
+  use) or a heat map (a row per CPU, coloured by use, on the other graphs'
+  time axis).
+- **Graph keys under the graphs**: each graph's key moves from a scrolling
+  200-point column on the right to columns under the graph as wide as it,
+  with each series' newest value; the pointer on an entry brings its line
+  forward and a click hides or shows it. The graphs share the tab's height
+  instead of a fixed 150 points.
+- **Storage usage bars**: an SR's Storage tab starts with what is used of
+  its size, what is free and what its disks are allocated, over a bar split
+  by its biggest disks, the other disks together, the space no disk
+  accounts for and the free space, with their sizes. The SR lists of a
+  server's and a pool's Storage tabs draw the usage as a bar beside its
+  text, amber above 80% and red above 90% (not for DVD drives and removable
+  storage, which are always full).
+
 ## 0.3.0 — 2026-11-30
 
 Dialog buttons where each desktop puts them, tabs drawn as tabs, and the
