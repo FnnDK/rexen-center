@@ -405,9 +405,16 @@ questions and messages. Open an area to see what works:
 - the **Performance tab** of a server and of a VM, as the original's: the
   default graphs (CPU per CPU or vCPU, used memory, network send/receive
   per NIC or interface, and disk read/write per disk for VMs) drawn from
-  XAPI's round-robin databases, with a key beside each graph, the
-  original's data source names and units, and the VM lifecycle events
-  (started, shut down…) as markers. **Zoom** shows the last 10 minutes,
+  XAPI's round-robin databases, with the original's data source names and
+  units, and the VM lifecycle events (started, shut down…) as markers.
+  This console lays them out as a dashboard: tiles with the newest CPU
+  use (and its line), memory used of the total, network sent and
+  received, disk read and written, then each graph in a card (two columns
+  when wide) with its newest value, a filled area, horizontal grid lines
+  only, and its key under it with each series' value (the pointer brings
+  a line forward, a click hides it). A graph of several CPUs shows their
+  average with the band from the least to the most used and the busiest
+  CPU dashed, or one small graph per CPU, or a heat map. **Zoom** shows the last 10 minutes,
   1 hour, 2 hours, 1 day, 1 week, 1 month or 1 year; as in the original
   the range picks the archive (5-second rows for 10 minutes, minute rows
   for 2 hours, hourly rows for a week, daily rows for a year) and the

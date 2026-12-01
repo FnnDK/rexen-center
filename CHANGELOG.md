@@ -5,6 +5,13 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **Performance tab as a dashboard**: the tab opens with a row of tiles (the
+  newest CPU use with its line over the window, memory used of the total,
+  network sent and received, disk read and written for a VM), then each
+  graph in a card with its newest value, two cards a row when the tab is
+  wide. The graphs lose their black background and vertical grid lines,
+  fill the area under one or two lines, and label times without seconds
+  from a two-minute window. Zoom stays the original's menu.
 - **CPU graphs of many CPUs**: a host's or VM's CPU graph shows its CPUs'
   average with a band from the least to the most used CPU and the busiest
   CPU of the period dashed, instead of one tangled line per CPU. A switch

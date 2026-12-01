@@ -38,6 +38,15 @@ string_table! {
     legend_average = "Average",
     legend_range = "Range across CPUs",
     legend_busiest = "Busiest: {cpu}",
+    /// The Performance tab's summary tiles (this console's own).
+    tile_cpu = "CPU",
+    tile_memory = "Memory",
+    tile_network = "Network",
+    tile_disk = "Disk",
+    tile_memory_of = "of {total} · {percent}%",
+    tile_network_rates = "sent {sent} · received {received}",
+    tile_disk_rates = "read {read} · write {written}",
+    graph_needs_tools_short = "needs XCP-ng VM Tools",
     /// The ends of the heat map's colour key.
     heat_low = "0%",
     heat_high = "100%",
