@@ -67,9 +67,18 @@ fn framed_screenshot_harness(
     runtime: &tokio::runtime::Runtime,
     frame: Option<WindowFrame>,
 ) -> Harness<'static, XenAdminApp> {
+    sized_screenshot_harness(runtime, frame, SIZE)
+}
+
+/// [`framed_screenshot_harness`] with a window of `size`.
+fn sized_screenshot_harness(
+    runtime: &tokio::runtime::Runtime,
+    frame: Option<WindowFrame>,
+    size: egui::Vec2,
+) -> Harness<'static, XenAdminApp> {
     let handle = runtime.handle().clone();
     Harness::builder()
-        .with_size(SIZE)
+        .with_size(size)
         .with_pixels_per_point(SCALE)
         .with_render_cursor(false)
         .wgpu()
@@ -264,6 +273,47 @@ fn readme_screenshots() {
         h.query_by_label(s.about_credits).is_some()
     });
     shoot(&mut h, &dir, "about-light.png");
+}
+
+/// A dialog taller than the main window: the About window in a 640 by 480
+/// window, in GNOME's look and the dark theme. It stops short of the main
+/// window's edges and its contents scroll under its header.
+///
+/// ```text
+/// REXEN_SCREENSHOTS_DIR=/some/dir cargo test -p xenadmin \
+///   --features readme-screenshots small_window_screenshots -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "writes a screenshot to REXEN_SCREENSHOTS_DIR"]
+fn small_window_screenshots() {
+    use crate::window_frame::Flavor;
+    let dir =
+        PathBuf::from(std::env::var("REXEN_SCREENSHOTS_DIR").expect("set REXEN_SCREENSHOTS_DIR"));
+    std::fs::create_dir_all(&dir).expect("the screenshot folder");
+    let runtime = runtime();
+    let s = strings();
+    let mut h = sized_screenshot_harness(
+        &runtime,
+        Some(WindowFrame::new(Flavor::Gnome)),
+        egui::vec2(640.0, 480.0),
+    );
+    set_theme(&mut h, ThemeSetting::Dark);
+    // The Connect dialog, open on start, keeps the window from clicks.
+    h.get_by_label(s.connect_title);
+    h.get_by_label(s.cancel).click();
+    step_until(&mut h, "connect closed", |h| {
+        h.query_by_label(s.connect_title).is_none()
+    });
+    let about_item = format!("{} {}", s.menu_about, branding::PRODUCT_NAME);
+    h.get_by_label(s.menu_help).click();
+    step_until(&mut h, "help menu", |h| {
+        h.query_by_label(&about_item).is_some()
+    });
+    h.get_by_label(&about_item).click();
+    step_until(&mut h, "about window", |h| {
+        h.query_by_label(s.about_credits).is_some()
+    });
+    shoot(&mut h, &dir, "bigger-than-the-window.png");
 }
 
 /// The title bar drawn on GNOME, KDE Plasma and Windows, light and dark,

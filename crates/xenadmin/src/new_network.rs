@@ -917,8 +917,13 @@ impl NewNetworkWizard {
                         ui.label("");
                         ui.end_row();
                         let label = ui.label(n.vlan_label);
-                        ui.add(TextEdit::singleline(&mut self.vlan).desired_width(70.0))
-                            .labelled_by(label.id);
+                        // Its own width: a middle grid column starts at 40
+                        // points.
+                        ui.add_sized(
+                            [70.0, ui.spacing().interact_size.y],
+                            TextEdit::singleline(&mut self.vlan),
+                        )
+                        .labelled_by(label.id);
                         match self.vlan_message(model) {
                             Some((true, text)) => {
                                 ui.colored_label(ui.visuals().error_fg_color, text);

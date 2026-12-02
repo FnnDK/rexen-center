@@ -1346,10 +1346,10 @@ impl ImportWizard {
                     {
                         self.selected_vif = Some(i);
                     }
-                    ui.add(
-                        TextEdit::singleline(&mut row.mac)
-                            .desired_width(160.0)
-                            .hint_text(x.auto_mac),
+                    // Its own width: a middle grid column starts at 40 points.
+                    ui.add_sized(
+                        [160.0, ui.spacing().interact_size.y],
+                        TextEdit::singleline(&mut row.mac).hint_text(x.auto_mac),
                     );
                     ComboBox::from_id_salt(format!("import-vif-net-{i}"))
                         .selected_text(name(&row.network))
