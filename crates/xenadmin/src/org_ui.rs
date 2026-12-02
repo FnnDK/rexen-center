@@ -1761,11 +1761,13 @@ impl OrgEditor {
             .show(ui, |ui| {
                 for row in &mut self.fields {
                     let l = ui.label(&row.definition.name);
-                    let mut edit = TextEdit::singleline(&mut row.text).desired_width(240.0);
+                    let mut edit = TextEdit::singleline(&mut row.text);
                     if row.definition.kind == CustomFieldType::Date {
                         edit = edit.hint_text(s.field_date_hint);
                     }
-                    ui.add(edit).labelled_by(l.id);
+                    // Its own width: a middle grid column starts at 40 points.
+                    ui.add_sized([240.0, ui.spacing().interact_size.y], edit)
+                        .labelled_by(l.id);
                     if ui.small_button("x").on_hover_text(s.delete).clicked() {
                         *dialog = Some(OrgDialog::DeleteCustomField {
                             connection: self.connection,

@@ -1667,36 +1667,42 @@ fn ip_window(
         };
         ui.label(fill(blurb, &[("name", &d.object)]));
         ui.add_space(6.0);
-        ui.horizontal_top(|ui| {
+        // The interfaces as a page list, and a line beside it as tall as
+        // the page (a separator there grew to the screen's height).
+        let mut divider = 0.0;
+        let row = ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(170.0);
-                for i in 0..d.pages.len() {
-                    let page = &d.pages[i];
-                    let title = match &page.purpose {
-                        None => n.management_tab.to_owned(),
-                        Some(p) => p.clone(),
-                    };
-                    let sub = page
-                        .network
-                        .as_ref()
-                        .and_then(|r| m.networks.get(r))
-                        .map(|x| {
-                            fill(
-                                n.page_subtext,
-                                &[
-                                    ("network", &objects::network_name(m, x)),
-                                    ("mode", if page.dhcp { n.pif_dhcp } else { n.pif_static }),
-                                ],
-                            )
-                        })
-                        .unwrap_or_else(|| n.none.to_owned());
-                    if ui
-                        .selectable_label(d.selected == i, format!("{title}\n{sub}"))
-                        .clicked()
-                    {
-                        d.selected = i;
-                    }
+                let pages: Vec<(usize, String, String)> = d
+                    .pages
+                    .iter()
+                    .enumerate()
+                    .map(|(i, page)| {
+                        let title = match &page.purpose {
+                            None => n.management_tab.to_owned(),
+                            Some(p) => p.clone(),
+                        };
+                        let sub = page
+                            .network
+                            .as_ref()
+                            .and_then(|r| m.networks.get(r))
+                            .map(|x| {
+                                fill(
+                                    n.page_subtext,
+                                    &[
+                                        ("network", &objects::network_name(m, x)),
+                                        ("mode", if page.dhcp { n.pif_dhcp } else { n.pif_static }),
+                                    ],
+                                )
+                            })
+                            .unwrap_or_else(|| n.none.to_owned());
+                        (i, title, sub)
+                    })
+                    .collect();
+                if let Some(i) = crate::controls::page_list(ui, &d.selected, pages) {
+                    d.selected = i;
                 }
+                ui.add_space(4.0);
                 if ui
                     .add_enabled(d.can_add(m, show_hidden), Button::new(n.add_ip))
                     .clicked()
@@ -1704,11 +1710,12 @@ fn ip_window(
                     d.add_page(m, show_hidden);
                 }
             });
-            ui.separator();
+            divider = crate::controls::divider_gap(ui);
             ui.vertical(|ui| {
                 ip_page(ui, m, d, show_hidden);
             });
         });
+        crate::controls::paint_divider(ui, divider, row.response.rect);
         ui.add_space(8.0);
         dialog_buttons(ui, |row| {
             if row
@@ -1738,6 +1745,16 @@ fn ip_window(
         }
     }
     close
+}
+
+/// An address field 140 points wide. In a grid's middle column a field gets
+/// only the column's width from the frame before, which starts at egui's
+/// 40-point minimum and then stays there; a field of its own size does not.
+fn ip_field(ui: &mut Ui, text: &mut String) -> egui::Response {
+    ui.add_sized(
+        [140.0, ui.spacing().interact_size.y],
+        TextEdit::singleline(text),
+    )
 }
 
 /// One page of the Configure IP Addresses dialog (`NetworkingPropertiesPage`).
@@ -1821,8 +1838,7 @@ fn ip_page(ui: &mut Ui, m: &ConnectionModel, d: &mut IpDialog, show_hidden: bool
                 .spacing([10.0, 6.0])
                 .show(ui, |ui| {
                     let label = ui.label(if pool { n.ip_range } else { n.ip_address });
-                    ui.add(TextEdit::singleline(&mut page.ip).desired_width(140.0))
-                        .labelled_by(label.id);
+                    ip_field(ui, &mut page.ip).labelled_by(label.id);
                     if pool && network::is_ip_address(page.ip.trim()) {
                         let end = network::ip_in_range(page.ip.trim(), hosts.saturating_sub(1))
                             .unwrap_or_default();
@@ -1836,8 +1852,7 @@ fn ip_page(ui: &mut Ui, m: &ConnectionModel, d: &mut IpDialog, show_hidden: bool
                         (n.gateway, &mut page.gateway),
                     ] {
                         let label = ui.label(label_text);
-                        ui.add(TextEdit::singleline(field).desired_width(140.0))
-                            .labelled_by(label.id);
+                        ip_field(ui, field).labelled_by(label.id);
                         ui.label("");
                         ui.end_row();
                     }
@@ -1847,8 +1862,7 @@ fn ip_page(ui: &mut Ui, m: &ConnectionModel, d: &mut IpDialog, show_hidden: bool
                             [(n.dns_preferred, a), (n.dns_alt1, b), (n.dns_alt2, c)]
                         {
                             let label = ui.label(label_text);
-                            ui.add(TextEdit::singleline(field).desired_width(140.0))
-                                .labelled_by(label.id);
+                            ip_field(ui, field).labelled_by(label.id);
                             ui.label("");
                             ui.end_row();
                         }
