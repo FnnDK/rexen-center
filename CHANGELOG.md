@@ -5,6 +5,12 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **Dialogs never bigger than the main window**: a dialog bigger than the
+  main window was cut off at its edges, its buttons out of reach. A dialog
+  now stops 16 points from the main window's edges, and its contents scroll
+  beyond that; one that fits looks as before. A wizard's fixed size and the
+  widths a dialog asks for shrink to fit too, and a resizable dialog can't
+  be made bigger than the main window.
 - **Configure IP Addresses and narrow fields**: the dialog no longer grows to
   the screen's height (a separator beside its interface list did), its list
   is a page list like the Properties dialogs', and its address fields are

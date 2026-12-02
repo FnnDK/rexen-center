@@ -32,8 +32,8 @@
 
 use egui::{
     Align2, Area, Color32, Context, CornerRadius, Frame, Id, InnerResponse, LayerId, Margin, Order,
-    PointerButton, Pos2, Rect, Response, Role, Sense, Stroke, TextStyle, TextWrapMode, Ui, UiKind,
-    Vec2, ViewportCommand, WidgetInfo, WidgetText, pos2, vec2,
+    PointerButton, Pos2, Rect, Response, Role, ScrollArea, Sense, Stroke, TextStyle, TextWrapMode,
+    Ui, UiKind, Vec2, Vec2b, ViewportCommand, WidgetInfo, WidgetText, pos2, vec2,
 };
 
 use super::{ButtonPaint, Control, Flavor, WindowFrame, outline_color, window_state};
@@ -266,26 +266,39 @@ impl<'open> DialogWindow<'open> {
         ctx: &Context,
         add_contents: impl FnOnce(&mut Ui) -> R,
     ) -> Option<InnerResponse<Option<R>>> {
+        let style = ctx.global_style();
         let mut window = self.window;
         if let Some(margin) = self.margin {
-            window = window.frame(Frame::window(&ctx.global_style()).inner_margin(margin));
+            window = window.frame(Frame::window(&style).inner_margin(margin));
         }
+        let margin = self.margin.unwrap_or(style.spacing.window_margin);
+        let most = contents_room(ctx, plain_chrome(ctx, &style, margin));
         if let Some(open) = self.open {
             window = window.open(open);
         }
         if let Some(size) = self.fixed_size {
-            window = window.fixed_size(size);
+            window = window.fixed_size(size.min(most));
         }
         if let Some(width) = self.default_width {
-            window = window.default_width(width);
+            window = window.default_width(width.min(most.x));
         }
         if let Some(width) = self.min_width {
-            window = window.min_width(width);
+            window = window.min_width(width.min(most.x));
         }
         if let Some(width) = self.max_width {
-            window = window.max_width(width);
+            window = window.max_width(width.min(most.x));
         }
-        window.show(ctx, add_contents)
+        // The window's bounds: contents bigger than the room are cut off for
+        // the frame they are measured in, then scroll.
+        if self.fixed_size.is_none() {
+            window = window.max_size(room(ctx));
+        }
+        // A collapsible window is a tool window (the error list) that sizes
+        // itself: it keeps egui's own handling.
+        if self.collapsible {
+            return window.show(ctx, add_contents);
+        }
+        window.show(ctx, |ui| scrolling(ui, most, add_contents))
     }
 
     /// The desktop's look.
@@ -309,15 +322,12 @@ impl<'open> DialogWindow<'open> {
         // look (stroke, title bar, margins) and in this one (stroke, header,
         // margins): the sizes given for egui's look grow by the difference.
         let plain_margin = self.margin.unwrap_or(style.spacing.window_margin);
-        let plain_stroke = style.visuals.window_stroke().width;
-        let heading = ctx.fonts_mut(|f| f.row_height(&TextStyle::Heading.resolve(&style)));
-        let plain = plain_margin.sum()
-            + Vec2::splat(2.0 * plain_stroke)
-            + vec2(0.0, heading + plain_margin.sum().y + plain_stroke);
+        let plain = plain_chrome(ctx, &style, plain_margin);
         let styled = margin.sum()
             + Vec2::splat(2.0 * stroke.width)
             + vec2(0.0, bar.height + style.spacing.item_spacing.y);
         let grow = styled - plain;
+        let most = contents_room(ctx, styled);
 
         let mut window = self.window.title_bar(false).frame(frame);
         let closable = self.open.is_some();
@@ -326,16 +336,21 @@ impl<'open> DialogWindow<'open> {
             window = window.open(open);
         }
         if let Some(size) = self.fixed_size {
-            window = window.fixed_size(size + grow);
+            window = window.fixed_size(size.min(most) + grow);
         }
         if let Some(width) = self.default_width {
-            window = window.default_width(width + grow.x);
+            window = window.default_width(width.min(most.x) + grow.x);
         }
         if let Some(width) = self.min_width {
-            window = window.min_width(width + grow.x);
+            window = window.min_width(width.min(most.x) + grow.x);
         }
         if let Some(width) = self.max_width {
-            window = window.max_width(width + grow.x);
+            window = window.max_width(width.min(most.x) + grow.x);
+        }
+        // The window's bounds: contents bigger than the room are cut off for
+        // the frame they are measured in, then scroll.
+        if self.fixed_size.is_none() {
+            window = window.max_size(room(ctx));
         }
         let auto_sized = self.fixed_size.is_none() && !self.resizable;
         if showing {
@@ -363,7 +378,7 @@ impl<'open> DialogWindow<'open> {
             ui.allocate_exact_size(vec2(min_width, bar.height), Sense::hover());
             let inner = Frame::NONE
                 .inner_margin(margin)
-                .show(ui, add_contents)
+                .show(ui, |ui| scrolling(ui, most, add_contents))
                 .inner;
             let width = if auto_sized {
                 ui.min_rect().width()
@@ -375,6 +390,78 @@ impl<'open> DialogWindow<'open> {
             inner
         })
     }
+}
+
+/// The space between a dialog and the main window's edges.
+const ROOM_MARGIN: f32 = 16.0;
+
+/// The most a dialog's window takes: the main window, less a margin. A
+/// dialog never gets bigger than the window it is in, so none is cut off.
+fn room(ctx: &Context) -> Vec2 {
+    (ctx.content_rect().size() - Vec2::splat(2.0 * ROOM_MARGIN)).max(Vec2::splat(200.0))
+}
+
+/// The most a dialog's contents get, inside `chrome` (its title bar or
+/// header, margins and outline).
+fn contents_room(ctx: &Context, chrome: Vec2) -> Vec2 {
+    (room(ctx) - chrome).max(Vec2::splat(100.0))
+}
+
+/// What egui's look puts around a dialog's contents: the stroke, the title
+/// bar and the margins.
+fn plain_chrome(ctx: &Context, style: &egui::Style, margin: Margin) -> Vec2 {
+    let stroke = style.visuals.window_stroke().width;
+    let heading = ctx.fonts_mut(|f| f.row_height(&TextStyle::Heading.resolve(style)));
+    margin.sum() + Vec2::splat(2.0 * stroke) + vec2(0.0, heading + margin.sum().y + stroke)
+}
+
+/// How much smaller than the room a scrolling dialog's contents must get
+/// before it stops scrolling, so that a scroll bar's width (which wraps the
+/// text a little taller) cannot switch it back and forth.
+const UNSCROLL_SLACK: f32 = 24.0;
+
+/// A dialog's contents, scrolling where they are bigger than `most`.
+///
+/// A dialog that fits draws its contents as it always did. A scroll area
+/// around them would stop an auto-sized dialog from growing: egui offers
+/// its contents only last frame's size, and a scroll area asks for no more
+/// than it is offered. So the scroll area comes in only once the contents
+/// were measured bigger than `most`, along that direction, and goes once
+/// they fit again.
+fn scrolling<R>(ui: &mut Ui, most: Vec2, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let id = ui.scope_id().with("rexen-dialog-scrolls");
+    let scrolls: Vec2b = ui.data(|d| d.get_temp(id)).unwrap_or(Vec2b::FALSE);
+    let (inner, size) = if scrolls.any() {
+        let out = ScrollArea::new(scrolls)
+            .id_salt("rexen-dialog-contents")
+            .auto_shrink(!scrolls)
+            .max_width(most.x)
+            .max_height(most.y)
+            .min_scrolled_width(most.x)
+            .min_scrolled_height(most.y)
+            .show(ui, add_contents);
+        (out.inner, out.content_size)
+    } else {
+        let scope = ui.scope(add_contents);
+        (scope.inner, scope.response.rect.size())
+    };
+    let now = Vec2b::new(
+        if scrolls.x {
+            size.x > most.x - UNSCROLL_SLACK
+        } else {
+            size.x > most.x + 0.5
+        },
+        if scrolls.y {
+            size.y > most.y - UNSCROLL_SLACK
+        } else {
+            size.y > most.y + 0.5
+        },
+    );
+    if now != scrolls {
+        ui.data_mut(|d| d.insert_temp(id, now));
+        ui.ctx().request_repaint();
+    }
+    inner
 }
 
 /// Paints the header in `rect`: the title in the middle and, for a dialog
@@ -702,6 +789,49 @@ mod tests {
             h.get_by_label("Behind").click();
             h.run();
             assert_eq!(h.state().behind_clicks, 1);
+        }
+    }
+    /// A dialog taller and wider than the main window stays inside it, a
+    /// margin from its edges, and its contents scroll: the last row shows
+    /// once scrolled to.
+    #[test]
+    fn a_dialog_bigger_than_the_window_stays_inside_and_scrolls() {
+        let size = vec2(500.0, 400.0);
+        let window = Rect::from_min_size(Pos2::ZERO, size);
+        for frame in frames() {
+            let id = Id::unique("tall-dialog");
+            let mut h = Harness::builder().with_size(size).build_ui_state(
+                move |ui, rect: &mut Rect| {
+                    let ctx = &ui.ctx().clone();
+                    style_dialogs(ctx, frame.as_ref());
+                    dialog_window("Tall")
+                        .id(id)
+                        .collapsible(false)
+                        .resizable(false)
+                        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+                        .show(ctx, |ui| {
+                            ui.set_min_width(800.0);
+                            for row in 0..60 {
+                                ui.label(format!("Row {row}"));
+                            }
+                            let _ = ui.button("Last");
+                        });
+                    if let Some(r) = ctx.memory(|m| m.area_rect(id)) {
+                        *rect = r;
+                    }
+                },
+                Rect::NOTHING,
+            );
+            h.run();
+            let rect = *h.state();
+            assert!(
+                window.shrink(ROOM_MARGIN - 1.0).contains_rect(rect),
+                "{rect:?} inside {window:?}"
+            );
+            assert!(!window.contains_rect(h.get_by_label("Last").rect()));
+            h.get_by_label("Last").scroll_to_me();
+            h.run();
+            assert!(rect.contains_rect(h.get_by_label("Last").rect()));
         }
     }
 }
