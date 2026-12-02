@@ -5,6 +5,12 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **One-row details header, its buttons in the toolbar**: the details pane's
+  header repeated the toolbar's operations (both built the same buttons) on
+  a second row. It is now one row: the object, what it is and its state,
+  and a spinner while an operation runs. What only the header had moves to
+  the toolbar after the object's operations: a VM's Properties, an SR's
+  Alert Settings… and Properties, a pool's connection buttons.
 - **Console state off the toolbar**: a VM's console state (suspended, halted,
   looking for the console…) no longer shares a row with the console's
   controls, where a long line ran under them. With no screen to show it sits

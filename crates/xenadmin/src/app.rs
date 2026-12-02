@@ -670,9 +670,29 @@ impl XenAdminApp {
         {
             let entries = ops_ui::vm_toolbar(conn, &r, vm);
             self.op_buttons(ui, conn, entries);
+            ui.separator();
+            if ui
+                .button(crate::org_strings::org_strings().properties)
+                .clicked()
+            {
+                self.org.vm_properties = crate::org_ui::VmPropertiesDialog::open(conn, r.clone());
+            }
         } else if let Some((conn, r, host)) = self.selected_host(state) {
             let entries = ops_ui::host_toolbar(conn, &r, host);
             self.op_buttons(ui, conn, entries);
+        } else if let Some(Selection::Sr(c, r)) = self.selection.clone()
+            && let Some(conn) = state.connection(c)
+        {
+            if ui.button(perf_strings().alert_settings).clicked() {
+                self.perfmon = PerfmonDialog::open(conn, xen_core::PerfmonObjectRef::Sr(r.clone()));
+            }
+            if ui.button(sr_strings().properties).clicked() {
+                self.storage.open(conn, DialogRequest::SrProperties(r));
+            }
+        } else if let Some(Selection::Pool(c, _)) = self.selection.clone()
+            && let Some(conn) = state.connection(c)
+        {
+            self.connection_buttons(ui, conn);
         } else {
             // Nothing to act on: the VM buttons, disabled.
             let s = strings();
@@ -1967,32 +1987,37 @@ impl XenAdminApp {
         let s = strings();
         let t = tab_strings();
         let model = &conn.model;
-        ui.horizontal(|ui| match subject {
-            Subject::Pool(pool) => {
-                icons::pool(ui);
-                ui.heading(tabs::pool_display_name(model, pool));
-            }
-            Subject::Host(_, host) => {
-                let state = if !conn.status.is_connected() || !objects::host_is_live(model, host) {
-                    HostState::Disconnected
-                } else if objects::host_in_maintenance(host) {
-                    HostState::Maintenance
-                } else {
-                    HostState::Connected
-                };
-                icons::host_state(ui, state);
-                ui.heading(&host.name_label);
-            }
-            Subject::Vm(_, vm) => {
-                icons::vm_state(ui, objects::vm_icon(vm));
-                ui.heading(tabs::vm_display_name(vm));
-            }
-            Subject::Sr(r, sr) => {
-                icons::sr(ui, objects::sr_icon(model, r, sr));
-                ui.heading(&sr.name_label);
-            }
-        });
+        // One row: the object, what it is and its state, and a spinner
+        // while an operation runs on it. Its operations are in the
+        // toolbar, as the original's and the Mac's windows keep them.
         ui.horizontal(|ui| {
+            match subject {
+                Subject::Pool(pool) => {
+                    icons::pool(ui);
+                    ui.heading(tabs::pool_display_name(model, pool));
+                }
+                Subject::Host(_, host) => {
+                    let state =
+                        if !conn.status.is_connected() || !objects::host_is_live(model, host) {
+                            HostState::Disconnected
+                        } else if objects::host_in_maintenance(host) {
+                            HostState::Maintenance
+                        } else {
+                            HostState::Connected
+                        };
+                    icons::host_state(ui, state);
+                    ui.heading(&host.name_label);
+                }
+                Subject::Vm(_, vm) => {
+                    icons::vm_state(ui, objects::vm_icon(vm));
+                    ui.heading(tabs::vm_display_name(vm));
+                }
+                Subject::Sr(r, sr) => {
+                    icons::sr(ui, objects::sr_icon(model, r, sr));
+                    ui.heading(&sr.name_label);
+                }
+            }
+            ui.add_space(8.0);
             match subject {
                 Subject::Pool(..) => {
                     ui.label(RichText::new(s.details_type_pool).weak());
@@ -2019,49 +2044,16 @@ impl XenAdminApp {
                     }
                 }
             }
-            ui.add_space(16.0);
-            match subject {
-                Subject::Vm(r, vm) if model::is_guest(vm) => {
-                    let entries = ops_ui::vm_toolbar(conn, r, vm);
-                    self.op_buttons(ui, conn, entries);
-                    if ui
-                        .button(crate::org_strings::org_strings().properties)
-                        .clicked()
-                    {
-                        self.org.vm_properties =
-                            crate::org_ui::VmPropertiesDialog::open(conn, r.clone());
-                    }
-                    if conn.busy_vms.contains(r) {
-                        ui.spinner();
-                        ui.label(s.details_busy);
-                    }
-                }
-                Subject::Host(r, host) => {
-                    let entries = ops_ui::host_toolbar(conn, r, host);
-                    self.op_buttons(ui, conn, entries);
-                    if conn.busy_hosts.contains(r) {
-                        ui.spinner();
-                        ui.label(s.details_busy);
-                    }
-                }
-                Subject::Pool(..) => {
-                    self.connection_buttons(ui, conn);
-                }
-                Subject::Sr(r, _) => {
-                    if ui.button(perf_strings().alert_settings).clicked() {
-                        self.perfmon =
-                            PerfmonDialog::open(conn, xen_core::PerfmonObjectRef::Sr(r.clone()));
-                    }
-                    if ui.button(sr_strings().properties).clicked() {
-                        self.storage
-                            .open(conn, DialogRequest::SrProperties(r.clone()));
-                    }
-                    if conn.busy_srs.contains(r) {
-                        ui.spinner();
-                        ui.label(s.details_busy);
-                    }
-                }
-                _ => {}
+            let busy = match subject {
+                Subject::Vm(r, _) => conn.busy_vms.contains(r),
+                Subject::Host(r, _) => conn.busy_hosts.contains(r),
+                Subject::Sr(r, _) => conn.busy_srs.contains(r),
+                Subject::Pool(..) => false,
+            };
+            if busy {
+                ui.add_space(8.0);
+                ui.spinner();
+                ui.label(RichText::new(s.details_busy).weak());
             }
         });
         ui.add_space(6.0);
