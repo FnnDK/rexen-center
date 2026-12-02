@@ -9,7 +9,7 @@ use xen_core::format::disk_size;
 use xen_core::objects;
 
 use super::general::sr_type_name;
-use super::{Ctx, Table, vm_display_name, yes_no};
+use super::{Ctx, Meter, Table, vm_display_name, yes_no};
 use crate::i18n::fill;
 use crate::tab_strings::tab_strings;
 
@@ -159,7 +159,7 @@ pub fn physical_storage(ctx: Ctx<'_>, host: Option<&Ref<Host>>) -> Table {
         objects::natural_cmp(&a.name_label, &b.name_label).then_with(|| ra.cmp(rb))
     });
     for (_, sr) in srs {
-        table.push(vec![
+        let cells = vec![
             sr.name_label.clone(),
             sr.name_description.clone(),
             sr_type_name(ctx, sr),
@@ -167,9 +167,111 @@ pub fn physical_storage(ctx: Ctx<'_>, host: Option<&Ref<Host>>) -> Table {
             sr_usage(sr),
             disk_size(sr.physical_size),
             disk_size(sr.virtual_allocation),
-        ]);
+        ];
+        match used_fraction(sr) {
+            Some(fraction) => table.push_with_meter(
+                cells,
+                Meter {
+                    column: 4,
+                    permille: (fraction * 1000.0).round() as u16,
+                    // DVD drives and removable storage are always full.
+                    warn: sr.r#type != "udev",
+                },
+            ),
+            None => table.push(cells),
+        }
     }
     table
+}
+
+/// How full an SR is, from 0 to 1 (none when it reports no size).
+pub fn used_fraction(sr: &SrRecord) -> Option<f32> {
+    (sr.physical_size > 0)
+        .then(|| (sr.physical_utilisation as f64 / sr.physical_size as f64).clamp(0.0, 1.0) as f32)
+}
+
+/// What fills an SR: its biggest disks, the rest of them together, the
+/// space no disk accounts for, and what is free (this console's own).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SrUsage {
+    pub total: i64,
+    pub used: i64,
+    /// What the SR's disks could grow to (thin provisioning).
+    pub allocated: i64,
+    /// The used space in parts, biggest disk first.
+    pub parts: Vec<UsagePart>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UsagePart {
+    pub name: String,
+    pub bytes: i64,
+    pub kind: PartKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartKind {
+    /// One disk, numbered by size (for its colour).
+    Disk(usize),
+    /// The smaller disks together.
+    OtherDisks,
+    /// Used space no disk accounts for (metadata, deleted disks).
+    OtherData,
+}
+
+/// How many disks of an SR's bar get a part of their own.
+const NAMED_DISKS: usize = 5;
+
+/// An SR's usage for its bar: none for an SR that reports no size.
+pub fn sr_usage_parts(ctx: Ctx<'_>, sr: &SrRecord) -> Option<SrUsage> {
+    if sr.physical_size <= 0 {
+        return None;
+    }
+    let t = tab_strings();
+    let m = ctx.model;
+    let mut disks: Vec<(String, i64)> = sr
+        .vdis
+        .iter()
+        .filter_map(|r| m.vdis.get(r))
+        // A hidden disk's space counts as other data, unnamed.
+        .filter(|v| v.physical_utilisation > 0 && objects::vdi_is_shown(v, ctx.show_hidden))
+        .map(|v| (objects::vdi_name(m, v), v.physical_utilisation))
+        .collect();
+    disks.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| objects::natural_cmp(&a.0, &b.0)));
+    let used = sr.physical_utilisation.clamp(0, sr.physical_size);
+    let mut parts: Vec<UsagePart> = Vec::new();
+    let mut accounted = 0;
+    for (i, (name, bytes)) in disks.iter().take(NAMED_DISKS).enumerate() {
+        parts.push(UsagePart {
+            name: name.clone(),
+            bytes: *bytes,
+            kind: PartKind::Disk(i),
+        });
+        accounted += bytes;
+    }
+    let rest = &disks[disks.len().min(NAMED_DISKS)..];
+    if !rest.is_empty() {
+        let bytes: i64 = rest.iter().map(|d| d.1).sum();
+        parts.push(UsagePart {
+            name: fill(t.usage_other_disks, &[("count", &rest.len().to_string())]),
+            bytes,
+            kind: PartKind::OtherDisks,
+        });
+        accounted += bytes;
+    }
+    if used > accounted {
+        parts.push(UsagePart {
+            name: t.usage_other_data.to_owned(),
+            bytes: used - accounted,
+            kind: PartKind::OtherData,
+        });
+    }
+    Some(SrUsage {
+        total: sr.physical_size,
+        used,
+        allocated: sr.virtual_allocation,
+        parts,
+    })
 }
 
 /// The VMs using a VDI (`VDI.VMsOfVDI`): through VBDs, as a crash dump or as
@@ -300,6 +402,62 @@ mod tests {
         assert_eq!(table.column(t.col_virtual_allocation)[2], "158 GB");
         let pool = physical_storage(ctx(&m), None);
         assert_eq!(pool.rows.len(), 4);
+    }
+
+    #[test]
+    fn sr_lists_carry_usage_meters() {
+        let m = fixture();
+        let host = Ref::new("OpaqueRef:host-0001");
+        let table = physical_storage(ctx(&m), Some(&host));
+        let permille: Vec<u16> = table
+            .rows
+            .iter()
+            .map(|r| r.meter.expect("a meter").permille)
+            .collect();
+        assert_eq!(permille, [400, 240, 293]);
+        assert!(table.rows.iter().all(|r| r.meter.unwrap().column == 4));
+    }
+
+    #[test]
+    fn an_sr_s_usage_splits_by_disk() {
+        let mut m = fixture();
+        let nfs = Ref::new("OpaqueRef:sr-nfs");
+        let sr = (*m.srs[&nfs]).clone();
+        // Seven disks of 1..7 GB: the five biggest named, two together, and
+        // the used space they leave unaccounted for.
+        let gb = 1 << 30;
+        let mut vdis = Vec::new();
+        for i in 1..=7 {
+            let r = Ref::<xapi::Vdi>::new(format!("OpaqueRef:vdi-usage-{i}"));
+            let v = VdiRecord {
+                name_label: format!("disk {i}"),
+                physical_utilisation: i * gb,
+                sr: nfs.clone(),
+                managed: true,
+                ..Default::default()
+            };
+            m.vdis.insert(r.clone(), std::sync::Arc::new(v));
+            vdis.push(r);
+        }
+        let mut sr = sr;
+        sr.vdis = vdis;
+        sr.physical_size = 100 * gb;
+        sr.physical_utilisation = 30 * gb;
+        let usage = sr_usage_parts(ctx(&m), &sr).expect("a size");
+        assert_eq!(usage.total, 100 * gb);
+        assert_eq!(usage.used, 30 * gb);
+        let names: Vec<&str> = usage.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            names[..5],
+            ["disk 7", "disk 6", "disk 5", "disk 4", "disk 3"]
+        );
+        assert_eq!(usage.parts[5].kind, PartKind::OtherDisks);
+        assert_eq!(usage.parts[5].bytes, 3 * gb);
+        assert_eq!(usage.parts[6].kind, PartKind::OtherData);
+        assert_eq!(usage.parts[6].bytes, 2 * gb);
+        // No size, no bar.
+        sr.physical_size = 0;
+        assert!(sr_usage_parts(ctx(&m), &sr).is_none());
     }
 
     #[test]

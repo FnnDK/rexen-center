@@ -996,9 +996,15 @@ impl PropertiesDialog {
                             .entry((*name).to_owned())
                             .or_insert_with(|| (String::new(), String::new()));
                         let label = ui.label(check_label(name)).on_hover_text(*name);
-                        ui.add(TextEdit::singleline(&mut entry.0).desired_width(110.0))
-                            .labelled_by(label.id);
-                        ui.add(TextEdit::singleline(&mut entry.1).desired_width(110.0));
+                        ui.add_sized(
+                            [110.0, ui.spacing().interact_size.y],
+                            TextEdit::singleline(&mut entry.0),
+                        )
+                        .labelled_by(label.id);
+                        ui.add_sized(
+                            [110.0, ui.spacing().interact_size.y],
+                            TextEdit::singleline(&mut entry.1),
+                        );
                         if let Some(e) = properties::threshold_problem(*kind, &entry.0, &entry.1) {
                             ui.colored_label(ui.visuals().error_fg_color, threshold_text(e));
                         }

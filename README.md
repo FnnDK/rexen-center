@@ -1,5 +1,5 @@
 <!--
-  The download links below name the release version (v0.3.0); update them
+  The download links below name the release version (v0.4.0); update them
   together with the workspace version in Cargo.toml at each release.
   Screenshots: docs/screenshots/, rendered from the mock server (see
   "Development and tests").
@@ -79,19 +79,19 @@
 
 ## Download
 
-Version **0.3.0** — [all releases](https://github.com/carcamano/rexen-center/releases) · [release notes](https://github.com/carcamano/rexen-center/releases/tag/v0.3.0) ·
-[`SHA256SUMS`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/SHA256SUMS) ·
-[`SHA256SUMS.minisig`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/SHA256SUMS.minisig)
+Version **0.4.0** — [all releases](https://github.com/carcamano/rexen-center/releases) · [release notes](https://github.com/carcamano/rexen-center/releases/tag/v0.4.0) ·
+[`SHA256SUMS`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/SHA256SUMS) ·
+[`SHA256SUMS.minisig`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/SHA256SUMS.minisig)
 
 | Platform | File | Kind |
 |---|---|---|
-| 🍎 macOS 11+ — Apple Silicon | [`rexen-center-0.3.0-macos-arm64.dmg`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center-0.3.0-macos-arm64.dmg) | disk image |
-| 🍎 macOS 11+ — Intel | [`rexen-center-0.3.0-macos-x86_64.dmg`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center-0.3.0-macos-x86_64.dmg) | disk image |
-| 🪟 Windows 10 / 11 — x64 | [`rexen-center-0.3.0-windows-x64.msi`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center-0.3.0-windows-x64.msi) | installer |
-| 🪟 Windows 10 / 11 — x64 | [`rexen-center-0.3.0-windows-x64.zip`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center-0.3.0-windows-x64.zip) | portable |
-| 🐧 Debian 12+, Ubuntu 22.04+ — x86_64 | [`rexen-center_0.3.0-1_amd64.deb`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center_0.3.0-1_amd64.deb) | package |
-| 🐧 Fedora — x86_64 | [`rexen-center-0.3.0-1.x86_64.rpm`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center-0.3.0-1.x86_64.rpm) | package |
-| 🐧 Other Linux — x86_64, glibc 2.35+ | [`rexen-center-0.3.0-linux-x86_64.tar.gz`](https://github.com/carcamano/rexen-center/releases/download/v0.3.0/rexen-center-0.3.0-linux-x86_64.tar.gz) | archive |
+| 🍎 macOS 11+ — Apple Silicon | [`rexen-center-0.4.0-macos-arm64.dmg`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center-0.4.0-macos-arm64.dmg) | disk image |
+| 🍎 macOS 11+ — Intel | [`rexen-center-0.4.0-macos-x86_64.dmg`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center-0.4.0-macos-x86_64.dmg) | disk image |
+| 🪟 Windows 10 / 11 — x64 | [`rexen-center-0.4.0-windows-x64.msi`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center-0.4.0-windows-x64.msi) | installer |
+| 🪟 Windows 10 / 11 — x64 | [`rexen-center-0.4.0-windows-x64.zip`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center-0.4.0-windows-x64.zip) | portable |
+| 🐧 Debian 12+, Ubuntu 22.04+ — x86_64 | [`rexen-center_0.4.0-1_amd64.deb`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center_0.4.0-1_amd64.deb) | package |
+| 🐧 Fedora — x86_64 | [`rexen-center-0.4.0-1.x86_64.rpm`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center-0.4.0-1.x86_64.rpm) | package |
+| 🐧 Other Linux — x86_64, glibc 2.35+ | [`rexen-center-0.4.0-linux-x86_64.tar.gz`](https://github.com/carcamano/rexen-center/releases/download/v0.4.0/rexen-center-0.4.0-linux-x86_64.tar.gz) | archive |
 
 The packages are built by GitHub Actions from the tagged source
 ([`.github/workflows/release.yml`](.github/workflows/release.yml)). Check them with
@@ -154,7 +154,7 @@ SmartScreen may say **"Windows protected your PC"**: click **More info**, then
 <summary><b>🐧 Debian and Ubuntu</b> — the <code>.deb</code> package</summary>
 
 ```sh
-sudo apt install ./rexen-center_0.3.0-1_amd64.deb
+sudo apt install ./rexen-center_0.4.0-1_amd64.deb
 ```
 
 apt pulls in the libraries it needs. Remove it with `sudo apt remove rexen-center`.
@@ -165,7 +165,7 @@ apt pulls in the libraries it needs. Remove it with `sudo apt remove rexen-cente
 <summary><b>🐧 Fedora</b> — the <code>.rpm</code> package</summary>
 
 ```sh
-sudo dnf install ./rexen-center-0.3.0-1.x86_64.rpm
+sudo dnf install ./rexen-center-0.4.0-1.x86_64.rpm
 ```
 
 Remove it with `sudo dnf remove rexen-center`.
@@ -176,8 +176,8 @@ Remove it with `sudo dnf remove rexen-center`.
 <summary><b>🐧 Other Linux</b> — the <code>.tar.gz</code> archive</summary>
 
 ```sh
-tar xzf rexen-center-0.3.0-linux-x86_64.tar.gz
-rexen-center-0.3.0/bin/rexencenter
+tar xzf rexen-center-0.4.0-linux-x86_64.tar.gz
+rexen-center-0.4.0/bin/rexencenter
 ```
 
 Copy `share/` to `~/.local/share` for the menu entry and icon. It needs glibc 2.35 or
@@ -405,9 +405,17 @@ questions and messages. Open an area to see what works:
 - the **Performance tab** of a server and of a VM, as the original's: the
   default graphs (CPU per CPU or vCPU, used memory, network send/receive
   per NIC or interface, and disk read/write per disk for VMs) drawn from
-  XAPI's round-robin databases, with a key beside each graph, the
-  original's data source names and units, and the VM lifecycle events
-  (started, shut down…) as markers. **Zoom** shows the last 10 minutes,
+  XAPI's round-robin databases, with the original's data source names and
+  units, and the VM lifecycle events (started, shut down…) as markers.
+  This console lays them out as a dashboard, under the period (a pull-down
+  on the left) and Alert Settings (on the right): tiles with the newest CPU
+  use (and its line), memory used of the total, network sent and
+  received, disk read and written, then each graph in a card (two columns
+  when wide) with its newest value, a filled area, horizontal grid lines
+  only, and its key under it with each series' value (the pointer brings
+  a line forward, a click hides it). A graph of several CPUs shows their
+  average with the band from the least to the most used and the busiest
+  CPU dashed, or one small graph per CPU, or a heat map. **Zoom** shows the last 10 minutes,
   1 hour, 2 hours, 1 day, 1 week, 1 month or 1 year; as in the original
   the range picks the archive (5-second rows for 10 minutes, minute rows
   for 2 hours, hourly rows for a week, daily rows for a year) and the

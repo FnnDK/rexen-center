@@ -136,6 +136,9 @@ struct RowMemory {
 /// a row (or one whose buttons changed) is laid out again before it shows.
 /// Two rows in one [`Ui`] need [`Ui::push_id`] around one of them.
 pub fn dialog_buttons<R>(ui: &mut Ui, add: impl FnOnce(&mut DialogButtons<'_>) -> R) -> R {
+    // At least 12 points above the buttons, as the Mac's guidelines ask
+    // (the row's own item spacing included).
+    ui.add_space((12.0 - ui.spacing().item_spacing.y).max(0.0));
     let id = ui.scope_id().with("rexen-dialog-buttons");
     let order = button_order(ui.ctx());
     let spacing = ui.spacing().item_spacing.x;
@@ -367,7 +370,10 @@ where
     segments.push(Segment::new(None, menu_label.into(), menu_on));
     let (changed, menu_response) = Segments::build(ui, segments, Some(width)).show(ui, selected);
     if let Some(response) = menu_response {
-        egui::Popup::menu(&response).show(menu);
+        egui::Popup::menu(&response).show(|ui| {
+            menu_padding(ui);
+            menu(ui);
+        });
     }
     changed
 }
@@ -612,6 +618,145 @@ impl<T: PartialEq + Clone> Segments<T> {
         }
         (changed, menu)
     }
+}
+
+// ---- pull-down buttons -------------------------------------------------------
+
+/// A button that opens a menu, as macOS draws a pull-down: its text, then a
+/// chevron at its right end (painted, so that its label stays `text`).
+/// Attach the menu with [`egui::Popup::menu`] on the response.
+pub fn pull_down_button(ui: &mut Ui, text: impl Into<WidgetText>) -> Response {
+    let text: WidgetText = text.into();
+    let label = text.text().to_owned();
+    let padding = ui.spacing().button_padding;
+    let galley = text.into_galley(
+        ui,
+        Some(TextWrapMode::Extend),
+        f32::INFINITY,
+        TextStyle::Button,
+    );
+    let size = vec2(
+        galley.size().x + 2.0 * padding.x + CHEVRON,
+        (galley.size().y + 2.0 * padding.y).max(ui.spacing().interact_size.y),
+    );
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &label));
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_has_popup(egui::accesskit::HasPopup::Menu);
+    });
+    if ui.is_rect_visible(rect) {
+        let visuals = ui.style().interact(&response);
+        ui.painter().rect(
+            rect,
+            visuals.corner_radius,
+            visuals.weak_bg_fill,
+            visuals.bg_stroke,
+            StrokeKind::Inside,
+        );
+        let color = visuals.text_color();
+        ui.painter().galley(
+            pos2(
+                rect.left() + padding.x,
+                rect.center().y - galley.size().y / 2.0,
+            ),
+            galley,
+            color,
+        );
+        let c = pos2(
+            rect.right() - padding.x - CHEVRON / 2.0 + 3.0,
+            rect.center().y,
+        );
+        let r = 3.0;
+        ui.painter().add(egui::Shape::convex_polygon(
+            vec![
+                pos2(c.x - r, c.y - r / 2.0),
+                pos2(c.x + r, c.y - r / 2.0),
+                pos2(c.x, c.y + r / 2.0 + 0.5),
+            ],
+            color,
+            Stroke::NONE,
+        ));
+    }
+    response
+}
+
+// ---- spacing -------------------------------------------------------------------
+
+/// The window's spacing, shapes and type sizes, after macOS 26 (this
+/// console's own; egui's defaults are tighter):
+///
+/// - text at the HIG's sizes: body 13 points and nothing under its
+///   10-point minimum (egui's small text is 9);
+/// - buttons with room on either side of their labels and a little taller,
+///   as macOS Tahoe made its controls (WWDC25 "Build an AppKit app with
+///   the new design"); rows, lists and menus stay as dense as the Mac's
+///   (22-point rows, 4 points apart), the room going to the panels'
+///   margins and the space between groups instead;
+/// - controls with 6-point corners;
+/// - 20-point margins inside egui-look windows;
+/// - scroll bars in a lane of their own, 10 points from the content,
+///   instead of over its edge.
+pub fn set_spacing(ctx: &egui::Context) {
+    use egui::{FontFamily, FontId, TextStyle};
+    ctx.all_styles_mut(|style| {
+        let spacing = &mut style.spacing;
+        spacing.button_padding = vec2(12.0, 3.0);
+        spacing.interact_size.y = 22.0;
+        spacing.item_spacing = vec2(8.0, 4.0);
+        // A menu's highlight keeps 5 points from its edge.
+        spacing.menu_margin = egui::Margin::same(5);
+        spacing.window_margin = egui::Margin::same(20);
+        spacing.scroll = egui::style::ScrollStyle {
+            bar_inner_margin: 10.0,
+            ..egui::style::ScrollStyle::solid()
+        };
+        for (text, size, family) in [
+            (TextStyle::Small, 10.0, FontFamily::Proportional),
+            (TextStyle::Body, 13.0, FontFamily::Proportional),
+            (TextStyle::Button, 13.0, FontFamily::Proportional),
+            (TextStyle::Heading, 17.0, FontFamily::Proportional),
+        ] {
+            style.text_styles.insert(text, FontId::new(size, family));
+        }
+        let widgets = &mut style.visuals.widgets;
+        for w in [
+            &mut widgets.noninteractive,
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+            &mut widgets.open,
+        ] {
+            w.corner_radius = egui::CornerRadius::same(6);
+        }
+    });
+}
+
+/// A menu's items as the Mac draws them: the label 10 points inside its
+/// highlight, the rows about 22 points tall and next to each other (a
+/// separator then takes about 10 points). egui gives every menu a style of
+/// its own, with 2 points around an item's label whatever the window's
+/// spacing, so each menu calls this first.
+pub fn menu_padding(ui: &mut Ui) {
+    let spacing = ui.spacing_mut();
+    spacing.button_padding = vec2(10.0, 3.0);
+    spacing.item_spacing.y = 2.0;
+}
+
+/// The margins of the window's panels: the tree beside, the details in the
+/// middle and the notifications under them.
+pub fn side_panel_frame(style: &egui::Style) -> egui::Frame {
+    egui::Frame::side_top_panel(style).inner_margin(egui::Margin::symmetric(12, 10))
+}
+
+/// The details pane: 24 points from its sides, as macOS 26 keeps a
+/// window's content from its edges, and 20 above and below.
+pub fn central_panel_frame(style: &egui::Style) -> egui::Frame {
+    egui::Frame::central_panel(style).inner_margin(egui::Margin {
+        left: 24,
+        right: 24,
+        top: 20,
+        bottom: 20,
+    })
 }
 
 // ---- tables -----------------------------------------------------------------

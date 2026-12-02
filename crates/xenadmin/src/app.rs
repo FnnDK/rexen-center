@@ -543,7 +543,9 @@ impl XenAdminApp {
                 },
             );
         });
+        ui.add_space(4.0);
         ui.separator();
+        ui.add_space(2.0);
         match self.notifications {
             Notifications::Events => events::show(ui, state, &self.backend),
             Notifications::Alerts => {
@@ -668,9 +670,29 @@ impl XenAdminApp {
         {
             let entries = ops_ui::vm_toolbar(conn, &r, vm);
             self.op_buttons(ui, conn, entries);
+            ui.separator();
+            if ui
+                .button(crate::org_strings::org_strings().properties)
+                .clicked()
+            {
+                self.org.vm_properties = crate::org_ui::VmPropertiesDialog::open(conn, r.clone());
+            }
         } else if let Some((conn, r, host)) = self.selected_host(state) {
             let entries = ops_ui::host_toolbar(conn, &r, host);
             self.op_buttons(ui, conn, entries);
+        } else if let Some(Selection::Sr(c, r)) = self.selection.clone()
+            && let Some(conn) = state.connection(c)
+        {
+            if ui.button(perf_strings().alert_settings).clicked() {
+                self.perfmon = PerfmonDialog::open(conn, xen_core::PerfmonObjectRef::Sr(r.clone()));
+            }
+            if ui.button(sr_strings().properties).clicked() {
+                self.storage.open(conn, DialogRequest::SrProperties(r));
+            }
+        } else if let Some(Selection::Pool(c, _)) = self.selection.clone()
+            && let Some(conn) = state.connection(c)
+        {
+            self.connection_buttons(ui, conn);
         } else {
             // Nothing to act on: the VM buttons, disabled.
             let s = strings();
@@ -806,6 +828,7 @@ impl XenAdminApp {
         let s = strings();
         let selected_conn = self.selected_conn_id(state);
         ui.menu_button(s.menu_file, |ui| {
+            crate::controls::menu_padding(ui);
             if ui.button(s.menu_connect).clicked() {
                 self.actions.push(Action::OpenConnect {
                     server: String::new(),
@@ -850,6 +873,7 @@ impl XenAdminApp {
             }
         });
         ui.menu_button(s.menu_view, |ui| {
+            crate::controls::menu_padding(ui);
             ui.checkbox(&mut self.events_open, s.menu_events);
             ui.separator();
             let mut prefs = state.settings.preferences.clone();
@@ -863,6 +887,7 @@ impl XenAdminApp {
             }
         });
         ui.menu_button(pool_strings().menu_pool, |ui| {
+            crate::controls::menu_padding(ui);
             let Some((conn, entries)) = self.pool_menu(state) else {
                 ui.add_enabled(false, Button::new(ops_strings().host_menu_empty));
                 return;
@@ -870,6 +895,7 @@ impl XenAdminApp {
             self.ops.menu(ui, conn, None, entries, false, &self.backend);
         });
         ui.menu_button(s.menu_vm, |ui| {
+            crate::controls::menu_padding(ui);
             let Some((conn, entries, vm)) = self.vm_menu(state) else {
                 ui.add_enabled(false, Button::new(ops_strings().host_menu_empty));
                 return;
@@ -879,6 +905,7 @@ impl XenAdminApp {
                 .menu(ui, conn, vm_arg, entries, false, &self.backend);
         });
         ui.menu_button(ops_strings().menu_server, |ui| {
+            crate::controls::menu_padding(ui);
             match self.server_menu(state) {
                 Some((conn, entries)) => {
                     self.ops.menu(ui, conn, None, entries, false, &self.backend);
@@ -889,6 +916,7 @@ impl XenAdminApp {
             }
         });
         ui.menu_button(sr_strings().menu_storage, |ui| {
+            crate::controls::menu_padding(ui);
             let Some((conn, entries)) = self.storage_menu(state) else {
                 ui.add_enabled(false, Button::new(ops_strings().host_menu_empty));
                 return;
@@ -896,12 +924,14 @@ impl XenAdminApp {
             self.ops.menu(ui, conn, None, entries, false, &self.backend);
         });
         ui.menu_button(s.menu_tools, |ui| {
+            crate::controls::menu_padding(ui);
             if ui.button(s.menu_options).clicked() {
                 self.options_open = true;
                 ui.close();
             }
         });
         ui.menu_button(s.menu_help, |ui| {
+            crate::controls::menu_padding(ui);
             if ui
                 .add_enabled(
                     self.update.enabled(),
@@ -1440,6 +1470,7 @@ impl XenAdminApp {
                 );
             }
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 if conn.status.is_connected()
                     && let Some((pool, _)) = conn.model.pool()
                 {
@@ -1521,6 +1552,7 @@ impl XenAdminApp {
             let response = self.tree_label(ui, Selection::Sr(conn.id, sr.sr_ref.clone()), &sr.name);
             if conn.model.srs.contains_key(&sr.sr_ref) {
                 response.context_menu(|ui| {
+                    crate::controls::menu_padding(ui);
                     let object = ObjKey::Sr(conn.id, sr.sr_ref.clone());
                     let entries = ops_ui::object_entries(&self.backend.state(), conn, &object);
                     self.ops.menu(ui, conn, None, entries, true, &self.backend);
@@ -1574,7 +1606,10 @@ impl XenAdminApp {
                     .weak()
                     .italics(),
             );
-            response.context_menu(|ui| self.connection_menu(ui, conn));
+            response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
+                self.connection_menu(ui, conn);
+            });
         });
     }
 
@@ -1594,6 +1629,7 @@ impl XenAdminApp {
                 self.actions.push(Action::Send(connect_saved(server)));
             }
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 self.saved_buttons(ui, server);
             });
         });
@@ -1756,6 +1792,7 @@ impl XenAdminApp {
     fn vm_context_menu(&mut self, response: &egui::Response, conn: &ConnectionView, vm: &TreeVm) {
         if let Some(record) = conn.model.vms.get(&vm.vm_ref) {
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 let object = ObjKey::Vm(conn.id, vm.vm_ref.clone());
                 let entries = ops_ui::object_entries(&self.backend.state(), conn, &object);
                 self.ops.menu(
@@ -1788,6 +1825,7 @@ impl XenAdminApp {
     ) {
         if conn.model.hosts.contains_key(host) {
             response.context_menu(|ui| {
+                crate::controls::menu_padding(ui);
                 let object = ObjKey::Host(conn.id, host.clone());
                 let entries = ops_ui::object_entries(&self.backend.state(), conn, &object);
                 self.ops.menu(ui, conn, None, entries, true, &self.backend);
@@ -1949,32 +1987,37 @@ impl XenAdminApp {
         let s = strings();
         let t = tab_strings();
         let model = &conn.model;
-        ui.horizontal(|ui| match subject {
-            Subject::Pool(pool) => {
-                icons::pool(ui);
-                ui.heading(tabs::pool_display_name(model, pool));
-            }
-            Subject::Host(_, host) => {
-                let state = if !conn.status.is_connected() || !objects::host_is_live(model, host) {
-                    HostState::Disconnected
-                } else if objects::host_in_maintenance(host) {
-                    HostState::Maintenance
-                } else {
-                    HostState::Connected
-                };
-                icons::host_state(ui, state);
-                ui.heading(&host.name_label);
-            }
-            Subject::Vm(_, vm) => {
-                icons::vm_state(ui, objects::vm_icon(vm));
-                ui.heading(tabs::vm_display_name(vm));
-            }
-            Subject::Sr(r, sr) => {
-                icons::sr(ui, objects::sr_icon(model, r, sr));
-                ui.heading(&sr.name_label);
-            }
-        });
+        // One row: the object, what it is and its state, and a spinner
+        // while an operation runs on it. Its operations are in the
+        // toolbar, as the original's and the Mac's windows keep them.
         ui.horizontal(|ui| {
+            match subject {
+                Subject::Pool(pool) => {
+                    icons::pool(ui);
+                    ui.heading(tabs::pool_display_name(model, pool));
+                }
+                Subject::Host(_, host) => {
+                    let state =
+                        if !conn.status.is_connected() || !objects::host_is_live(model, host) {
+                            HostState::Disconnected
+                        } else if objects::host_in_maintenance(host) {
+                            HostState::Maintenance
+                        } else {
+                            HostState::Connected
+                        };
+                    icons::host_state(ui, state);
+                    ui.heading(&host.name_label);
+                }
+                Subject::Vm(_, vm) => {
+                    icons::vm_state(ui, objects::vm_icon(vm));
+                    ui.heading(tabs::vm_display_name(vm));
+                }
+                Subject::Sr(r, sr) => {
+                    icons::sr(ui, objects::sr_icon(model, r, sr));
+                    ui.heading(&sr.name_label);
+                }
+            }
+            ui.add_space(8.0);
             match subject {
                 Subject::Pool(..) => {
                     ui.label(RichText::new(s.details_type_pool).weak());
@@ -2001,49 +2044,16 @@ impl XenAdminApp {
                     }
                 }
             }
-            ui.add_space(16.0);
-            match subject {
-                Subject::Vm(r, vm) if model::is_guest(vm) => {
-                    let entries = ops_ui::vm_toolbar(conn, r, vm);
-                    self.op_buttons(ui, conn, entries);
-                    if ui
-                        .button(crate::org_strings::org_strings().properties)
-                        .clicked()
-                    {
-                        self.org.vm_properties =
-                            crate::org_ui::VmPropertiesDialog::open(conn, r.clone());
-                    }
-                    if conn.busy_vms.contains(r) {
-                        ui.spinner();
-                        ui.label(s.details_busy);
-                    }
-                }
-                Subject::Host(r, host) => {
-                    let entries = ops_ui::host_toolbar(conn, r, host);
-                    self.op_buttons(ui, conn, entries);
-                    if conn.busy_hosts.contains(r) {
-                        ui.spinner();
-                        ui.label(s.details_busy);
-                    }
-                }
-                Subject::Pool(..) => {
-                    self.connection_buttons(ui, conn);
-                }
-                Subject::Sr(r, _) => {
-                    if ui.button(perf_strings().alert_settings).clicked() {
-                        self.perfmon =
-                            PerfmonDialog::open(conn, xen_core::PerfmonObjectRef::Sr(r.clone()));
-                    }
-                    if ui.button(sr_strings().properties).clicked() {
-                        self.storage
-                            .open(conn, DialogRequest::SrProperties(r.clone()));
-                    }
-                    if conn.busy_srs.contains(r) {
-                        ui.spinner();
-                        ui.label(s.details_busy);
-                    }
-                }
-                _ => {}
+            let busy = match subject {
+                Subject::Vm(r, _) => conn.busy_vms.contains(r),
+                Subject::Host(r, _) => conn.busy_hosts.contains(r),
+                Subject::Sr(r, _) => conn.busy_srs.contains(r),
+                Subject::Pool(..) => false,
+            };
+            if busy {
+                ui.add_space(8.0);
+                ui.spinner();
+                ui.label(RichText::new(s.details_busy).weak());
             }
         });
         ui.add_space(6.0);
@@ -2053,7 +2063,8 @@ impl XenAdminApp {
             self.tab = Tab::General;
         }
         crate::controls::tab_view(ui, &mut self.tab, tabs.iter().map(|t| (*t, t.title())));
-        ui.add_space(4.0);
+        // A tab view's content keeps 16 points from its tabs.
+        ui.add_space(16.0);
         if self.tab == Tab::Performance {
             let key = match subject {
                 Subject::Vm(r, _) => (conn.id, xen_core::PerfTarget::Vm(r.clone())),
@@ -2295,6 +2306,10 @@ impl XenAdminApp {
                     }
                 }
                 (Tab::SrStorage, Subject::Sr(r, sr)) => {
+                    if let Some(usage) = tabs::storage::sr_usage_parts(ctx, sr) {
+                        tabs::render::sr_usage_bar(ui, &usage);
+                        ui.add_space(8.0);
+                    }
                     ui.horizontal(|ui| {
                         self.storage
                             .rescan_button(ui, conn, r, sr, &mut self.ops, &self.backend);
@@ -2521,6 +2536,7 @@ impl XenAdminApp {
     fn apply_appearance(&mut self, ctx: &Context, preferences: &Preferences) {
         if self.applied_theme != Some(preferences.theme) {
             ctx.set_theme(crate::theme::preference(preferences.theme));
+            crate::controls::set_spacing(ctx);
             self.applied_theme = Some(preferences.theme);
         }
         if self.applied_language.as_deref() != Some(preferences.language.as_str()) {
@@ -2705,29 +2721,37 @@ impl eframe::App for XenAdminApp {
             self.last_selection = self.selection.clone();
         }
         let (mut top, mut bottom) = (Panel::top("menu"), Panel::bottom("status"));
+        let status =
+            egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(12, 4));
         if let Some(frame) = &self.window_frame {
             top = top.frame(frame.top_panel_frame(ui));
-            let status = egui::Frame::side_top_panel(ui.style());
             bottom = bottom.frame(frame.bottom_corners(ui, status));
-        } else if self.unified_title_bar.is_some() {
-            top = top.frame(UnifiedTitleBar::panel_frame(ui));
+        } else {
+            bottom = bottom.frame(status);
+            if self.unified_title_bar.is_some() {
+                top = top.frame(UnifiedTitleBar::panel_frame(ui));
+            }
         }
         top.show(ui, |ui| self.menu_bar(ui, &state));
         bottom.show(ui, |ui| self.status_bar(ui, &state));
         let mut moving = false;
         if self.events_open {
             Panel::bottom("events")
+                .frame(crate::controls::side_panel_frame(ui.style()))
                 .resizable(true)
                 .default_size(190.0)
                 .min_size(80.0)
                 .show(ui, |ui| moving = self.notifications(ui, &state));
         }
         Panel::left("tree")
+            .frame(crate::controls::side_panel_frame(ui.style()))
             .resizable(true)
             .default_size(280.0)
             .min_size(180.0)
             .show(ui, |ui| self.tree(ui, &state));
-        CentralPanel::default().show(ui, |ui| self.details(ui, &state));
+        CentralPanel::default()
+            .frame(crate::controls::central_panel_frame(ui.style()))
+            .show(ui, |ui| self.details(ui, &state));
         // Uptimes on the General tab move on their own.
         ctx.request_repaint_after(Duration::from_secs(30));
         self.connect_window(&ctx, &state);

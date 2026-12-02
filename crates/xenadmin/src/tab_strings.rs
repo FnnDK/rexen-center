@@ -316,6 +316,13 @@ string_table! {
     col_virtual_allocation = "Virtual allocation",
     /// `{percent}`, `{used}`
     usage_value = "{percent}% ({used} used)",
+    /// An SR's usage bar on its Storage tab (this console's own).
+    usage_summary = "{used} used of {total}",
+    usage_free = "{free} free",
+    usage_allocated = "{allocated} allocated",
+    usage_other_disks = "{count} other disks",
+    usage_other_data = "Other data",
+    usage_free_label = "Free",
 
     col_vm = "Virtual Machine",
     col_cbt = "Changed Block Tracking",

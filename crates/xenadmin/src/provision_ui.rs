@@ -941,6 +941,7 @@ impl ProvisionUi {
             }
             ui.add_enabled_ui(usable && one.is_some(), |ui| {
                 ui.menu_button(p.snapshot_actions, |ui| {
+                    crate::controls::menu_padding(ui);
                     if let Some((r, s)) = &one {
                         if ui
                             .add_enabled(
@@ -1032,6 +1033,7 @@ impl ProvisionUi {
                                 self.snapshot_selection.insert(key.clone());
                             }
                             label.context_menu(|ui| {
+                                crate::controls::menu_padding(ui);
                                 for entry in template_entries(conn, r, s) {
                                     if let Entry::Dialog {
                                         label,

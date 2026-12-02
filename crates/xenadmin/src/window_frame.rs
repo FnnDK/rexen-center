@@ -631,9 +631,10 @@ impl WindowFrame {
         } else {
             None
         };
-        Popup::context_menu(&bar)
-            .open_memory(open)
-            .show(|ui| window_menu(ui, state));
+        Popup::context_menu(&bar).open_memory(open).show(|ui| {
+            crate::controls::menu_padding(ui);
+            window_menu(ui, state);
+        });
     }
 
     fn layout_has(&self, control: Control) -> bool {

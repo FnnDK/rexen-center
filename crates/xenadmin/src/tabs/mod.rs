@@ -252,6 +252,17 @@ impl Table {
         self.rows.push(TableRow {
             cells,
             greyed: false,
+            meter: None,
+        });
+    }
+
+    /// Pushes a row whose cell `meter.column` is drawn as a bar beside its
+    /// text (the text, as in the exported table, stays as it is).
+    pub fn push_with_meter(&mut self, cells: Vec<String>, meter: Meter) {
+        self.rows.push(TableRow {
+            cells,
+            greyed: false,
+            meter: Some(meter),
         });
     }
 
@@ -274,6 +285,25 @@ pub struct TableRow {
     pub cells: Vec<String>,
     /// Drawn greyed out (bond members).
     pub greyed: bool,
+    /// A cell drawn as a usage bar (an SR's usage).
+    pub meter: Option<Meter>,
+}
+
+/// A table cell drawn as a bar `permille`/1000 full (this console's own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Meter {
+    pub column: usize,
+    pub permille: u16,
+    /// Amber above 80% and red above 90% (not for always-full SRs such as
+    /// DVD drives).
+    pub warn: bool,
+}
+
+impl Meter {
+    /// How full, from 0 to 1.
+    pub fn fraction(self) -> f32 {
+        f32::from(self.permille) / 1000.0
+    }
 }
 
 /// "Yes" / "No".

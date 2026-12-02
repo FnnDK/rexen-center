@@ -67,9 +67,18 @@ fn framed_screenshot_harness(
     runtime: &tokio::runtime::Runtime,
     frame: Option<WindowFrame>,
 ) -> Harness<'static, XenAdminApp> {
+    sized_screenshot_harness(runtime, frame, SIZE)
+}
+
+/// [`framed_screenshot_harness`] with a window of `size`.
+fn sized_screenshot_harness(
+    runtime: &tokio::runtime::Runtime,
+    frame: Option<WindowFrame>,
+    size: egui::Vec2,
+) -> Harness<'static, XenAdminApp> {
     let handle = runtime.handle().clone();
     Harness::builder()
-        .with_size(SIZE)
+        .with_size(size)
         .with_pixels_per_point(SCALE)
         .with_render_cursor(false)
         .wgpu()
@@ -264,6 +273,47 @@ fn readme_screenshots() {
         h.query_by_label(s.about_credits).is_some()
     });
     shoot(&mut h, &dir, "about-light.png");
+}
+
+/// A dialog taller than the main window: the About window in a 640 by 480
+/// window, in GNOME's look and the dark theme. It stops short of the main
+/// window's edges and its contents scroll under its header.
+///
+/// ```text
+/// REXEN_SCREENSHOTS_DIR=/some/dir cargo test -p xenadmin \
+///   --features readme-screenshots small_window_screenshots -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "writes a screenshot to REXEN_SCREENSHOTS_DIR"]
+fn small_window_screenshots() {
+    use crate::window_frame::Flavor;
+    let dir =
+        PathBuf::from(std::env::var("REXEN_SCREENSHOTS_DIR").expect("set REXEN_SCREENSHOTS_DIR"));
+    std::fs::create_dir_all(&dir).expect("the screenshot folder");
+    let runtime = runtime();
+    let s = strings();
+    let mut h = sized_screenshot_harness(
+        &runtime,
+        Some(WindowFrame::new(Flavor::Gnome)),
+        egui::vec2(640.0, 480.0),
+    );
+    set_theme(&mut h, ThemeSetting::Dark);
+    // The Connect dialog, open on start, keeps the window from clicks.
+    h.get_by_label(s.connect_title);
+    h.get_by_label(s.cancel).click();
+    step_until(&mut h, "connect closed", |h| {
+        h.query_by_label(s.connect_title).is_none()
+    });
+    let about_item = format!("{} {}", s.menu_about, branding::PRODUCT_NAME);
+    h.get_by_label(s.menu_help).click();
+    step_until(&mut h, "help menu", |h| {
+        h.query_by_label(&about_item).is_some()
+    });
+    h.get_by_label(&about_item).click();
+    step_until(&mut h, "about window", |h| {
+        h.query_by_label(s.about_credits).is_some()
+    });
+    shoot(&mut h, &dir, "bigger-than-the-window.png");
 }
 
 /// The title bar drawn on GNOME, KDE Plasma and Windows, light and dark,
@@ -627,4 +677,78 @@ fn alignment_screenshots() {
         settle(&mut h);
     }
     std::fs::write(dir.join("alignment.tsv"), rects).expect("write alignment.tsv");
+}
+
+/// The Performance tab of a VM with 24 vCPUs in its three CPU views and a
+/// host's, dark: for checking the graphs and their keys by eye.
+///
+/// ```text
+/// REXEN_SCREENSHOTS_DIR=/some/dir cargo test -p xenadmin \
+///   --features readme-screenshots graph_screenshots -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "writes graph screenshots to REXEN_SCREENSHOTS_DIR (mock server only)"]
+fn graph_screenshots() {
+    use crate::perf_chart::CpuView;
+    let dir =
+        PathBuf::from(std::env::var("REXEN_SCREENSHOTS_DIR").expect("set REXEN_SCREENSHOTS_DIR"));
+    std::fs::create_dir_all(&dir).expect("the screenshot folder");
+    let runtime = runtime();
+    let server = runtime.block_on(MockServer::start(false));
+    server.set_field(
+        "vm",
+        "OpaqueRef:vm-web",
+        "VCPUs_at_startup",
+        serde_json::json!("24"),
+    );
+    let p = perf_strings();
+    let mut h = screenshot_harness(&runtime);
+    set_theme(&mut h, ThemeSetting::Dark);
+    connect_through_dialog(&mut h, &server.address(), xapi_mock::PASSWORD);
+    step_until(&mut h, "tree", |h| {
+        h.query_by_label("Lab Pool").is_some()
+            && first_conn(h).is_some_and(|c| c.status.is_connected())
+    });
+    let conn = first_conn(&h).unwrap().id;
+
+    select(&mut h, Selection::Vm(conn, Ref::new("OpaqueRef:vm-web")));
+    tab(&mut h, p.tab_performance);
+    step_until(&mut h, "graphs", |h| {
+        h.query_by_label(p.graph_cpu).is_some()
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    for (view, name) in [
+        (CpuView::Average, "average"),
+        (CpuView::PerCpu, "per-cpu"),
+        (CpuView::HeatMap, "heat-map"),
+    ] {
+        h.state_mut().performance.cpu_view = view;
+        shoot(&mut h, &dir, &format!("graphs-vm-{name}-dark.png"));
+    }
+    h.state_mut().performance.cpu_view = CpuView::Average;
+
+    select(
+        &mut h,
+        Selection::Host(conn, Ref::new("OpaqueRef:host-0001")),
+    );
+    step_until(&mut h, "host graphs", |h| {
+        h.query_by_label(p.graph_network).is_some()
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    shoot(&mut h, &dir, "graphs-host-dark.png");
+
+    // A suspended VM's Console tab: its state in the console's place.
+    select(&mut h, Selection::Vm(conn, Ref::new("OpaqueRef:vm-legacy")));
+    tab(&mut h, tab_strings().tab_console);
+    shoot(&mut h, &dir, "console-suspended-dark.png");
+
+    // The host's SRs with their usage, and an SR's usage by disk.
+    let t = tab_strings();
+    tab(&mut h, t.tab_storage);
+    shoot(&mut h, &dir, "storage-host-dark.png");
+    select(&mut h, Selection::Sr(conn, Ref::new("OpaqueRef:sr-nfs")));
+    tab(&mut h, t.tab_storage);
+    shoot(&mut h, &dir, "storage-sr-dark.png");
+    set_theme(&mut h, ThemeSetting::Light);
+    shoot(&mut h, &dir, "storage-sr-light.png");
 }
