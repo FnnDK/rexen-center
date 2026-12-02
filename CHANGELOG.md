@@ -5,6 +5,13 @@ All notable changes to ReXen Center. Versions follow the workspace version in
 
 ## Unreleased
 
+- **Configure IP Addresses and narrow fields**: the dialog no longer grows to
+  the screen's height (a separator beside its interface list did), its list
+  is a page list like the Properties dialogs', and its address fields are
+  140 points wide again. Text fields in a grid's middle column (the IP
+  fields, a custom field's value, the alert thresholds, an imported VM's
+  MAC, the new network's VLAN) kept egui's 40-point minimum width; they now
+  have a width of their own.
 - **One-row details header, its buttons in the toolbar**: the details pane's
   header repeated the toolbar's operations (both built the same buttons) on
   a second row. It is now one row: the object, what it is and its state,
