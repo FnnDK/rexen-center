@@ -18,6 +18,57 @@ All notable changes to ReXen Center. Versions follow the workspace version in
   fields, a custom field's value, the alert thresholds, an imported VM's
   MAC, the new network's VLAN) kept egui's 40-point minimum width; they now
   have a width of their own.
+- **One-row details header, its buttons in the toolbar**: the details pane's
+  header repeated the toolbar's operations (both built the same buttons) on
+  a second row. It is now one row: the object, what it is and its state,
+  and a spinner while an operation runs. What only the header had moves to
+  the toolbar after the object's operations: a VM's Properties, an SR's
+  Alert Settings… and Properties, a pool's connection buttons.
+- **Console state off the toolbar**: a VM's console state (suspended, halted,
+  looking for the console…) no longer shares a row with the console's
+  controls, where a long line ran under them. With no screen to show it sits
+  in the middle of the console's place, with its link (Click here to resume
+  it); while a console reconnects it is on its own line over the last
+  screen.
+- **Spacing after macOS 26**: buttons get 12 points on either side of their
+  label and are 22 points tall (egui's are 8 and 20), with 4 points
+  between rows; small text goes from 9 to 10 points, the HIG's minimum for
+  macOS (body text stays 13); controls get 6-point corners; the details
+  pane keeps 24 points from its sides and 20 above and below, the tree and
+  the notifications 12; a tab view's content starts 16 points under its
+  tabs; scroll bars keep a lane of their own 10 points from the content
+  instead of covering its edge; egui-look windows have 20-point margins;
+  dialogs keep 12 points above their buttons. Menus draw their items as
+  the Mac's: the label 10 points inside its highlight, the rows next to
+  each other, the highlight 5 points from the menu's edge (egui gave menu
+  items 2 points whatever the window's spacing). The Performance tab's
+  period pull-down sits on the left and Alert Settings on the right.
+- **Performance tab as a dashboard**: the tab opens with a row of tiles (the
+  newest CPU use with its line over the window, memory used of the total,
+  network sent and received, disk read and written for a VM), then each
+  graph in a card with its newest value, two cards a row when the tab is
+  wide. The graphs lose their black background and vertical grid lines,
+  fill the area under one or two lines, and label times without seconds
+  from a two-minute window. Zoom stays the original's levels, as a
+  pull-down naming the period (Last 10 Minutes…).
+- **CPU graphs of many CPUs**: a host's or VM's CPU graph shows its CPUs'
+  average with a band from the least to the most used CPU and the busiest
+  CPU of the period dashed, instead of one tangled line per CPU. A switch
+  in the graph's title shows one small graph per CPU (with its current
+  use) or a heat map (a row per CPU, coloured by use, on the other graphs'
+  time axis).
+- **Graph keys under the graphs**: each graph's key moves from a scrolling
+  200-point column on the right to columns under the graph as wide as it,
+  with each series' newest value; the pointer on an entry brings its line
+  forward and a click hides or shows it. The graphs share the tab's height
+  instead of a fixed 150 points.
+- **Storage usage bars**: an SR's Storage tab starts with what is used of
+  its size, what is free and what its disks are allocated, over a bar split
+  by its biggest disks, the other disks together, the space no disk
+  accounts for and the free space, with their sizes. The SR lists of a
+  server's and a pool's Storage tabs draw the usage as a bar beside its
+  text, amber above 80% and red above 90% (not for DVD drives and removable
+  storage, which are always full).
 
 ## 0.3.0 — 2026-11-30
 

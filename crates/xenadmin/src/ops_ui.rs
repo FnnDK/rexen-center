@@ -1271,6 +1271,7 @@ impl OpsUi {
                         continue;
                     }
                     ui.menu_button(label, |ui| {
+                        crate::controls::menu_padding(ui);
                         let n = self
                             .draw_entries(ui, conn, vm, entries, false, backend, chosen, dialog);
                         if n == 0 {
@@ -1296,6 +1297,7 @@ impl OpsUi {
                         continue;
                     }
                     ui.menu_button(label, |ui| {
+                        crate::controls::menu_padding(ui);
                         let can_pool_migrate =
                             actions::host_menu_available(&conn.model, vm, menu, false);
                         if (menu != HostMenu::Migrate || can_pool_migrate)

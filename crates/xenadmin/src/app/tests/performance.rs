@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use xapi::{Message, Ref, Vm, VmPowerState};
 use xapi_mock::MockServer;
 use xen_core::PerfTarget;
@@ -17,6 +17,7 @@ use xen_core::performance::PerfStatus;
 use xen_rrd::Interval;
 
 use super::*;
+use crate::perf_chart::CpuView;
 use crate::perf_view::{PerfKey, Zoom};
 
 const GUEST: &str = "OpaqueRef:vm-0001";
@@ -108,10 +109,40 @@ fn the_performance_tab_draws_live_graphs() {
         harness.query_by_label(p.graph_disk).is_none(),
         "hosts have no disk graph"
     );
-    // Legend entries with the original's names.
-    for name in ["CPU 0", "Used Memory", "NIC 0 Receive"] {
+    // Key entries with the original's names; the host's CPUs show as their
+    // average, the band between them and the busiest one.
+    assert_eq!(harness.state().performance.cpu_view, CpuView::Average);
+    for name in [
+        p.legend_average,
+        p.legend_range,
+        "Used Memory",
+        "NIC 0 Receive",
+    ] {
         assert!(harness.query_all_by_label(name).next().is_some(), "{name}");
     }
+    assert!(harness.query_all_by_label("CPU 0").next().is_none());
+    // One small graph per CPU, then the heat map.
+    click_first(&mut harness, p.cpu_view_per_cpu);
+    settle(&mut harness);
+    assert_eq!(harness.state().performance.cpu_view, CpuView::PerCpu);
+    assert!(
+        harness.query_all_by_label("CPU 0").next().is_some(),
+        "CPU 0's graph"
+    );
+    click_first(&mut harness, p.cpu_view_heat_map);
+    settle(&mut harness);
+    assert_eq!(harness.state().performance.cpu_view, CpuView::HeatMap);
+    click_first(&mut harness, p.cpu_view_average);
+    settle(&mut harness);
+    // A click on a key entry hides its line, another shows it again.
+    let entry =
+        |h: &Harness<'_, XenAdminApp>| h.get_by_label("Used Memory").accesskit_node().toggled();
+    use egui::accesskit::Toggled;
+    assert_eq!(entry(&harness), Some(Toggled::True));
+    click_visible(&mut harness, "Used Memory");
+    assert_eq!(entry(&harness), Some(Toggled::False), "hidden");
+    click_visible(&mut harness, "Used Memory");
+    assert_eq!(entry(&harness), Some(Toggled::True), "shown");
     // New rows arrive.
     let before = last5(&mut harness, &host_key, "cpu0").unwrap();
     server.advance_rrd_clock(25);
@@ -123,11 +154,15 @@ fn the_performance_tab_draws_live_graphs() {
     }
 
     // Zoom: a week.
-    click_first(&mut harness, p.zoom);
+    click_first(
+        &mut harness,
+        &crate::i18n::fill(p.showing, &[("range", p.zoom_10_minutes)]),
+    );
     settle(&mut harness);
     click_first(&mut harness, p.zoom_week);
     settle(&mut harness);
     assert_eq!(harness.state().performance.zoom, Zoom::Week);
+    // The pull-down names the period.
     harness.get_by_label(&crate::i18n::fill(p.showing, &[("range", p.zoom_week)]));
 
     // A VM: four graphs. The host's feed closes.

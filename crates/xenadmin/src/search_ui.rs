@@ -1452,6 +1452,7 @@ impl SearchPanel {
                 self.options_open = !self.options_open;
             }
             ui.menu_button(s.saved_searches, |ui| {
+                crate::controls::menu_padding(ui);
                 for (_, search) in all_searches(&w) {
                     if ui.button(&search.name).clicked() {
                         self.title = search.name.clone();
@@ -1574,6 +1575,7 @@ impl SearchPanel {
                                 sort_by = Some(c.clone());
                             }
                             r.context_menu(|ui| {
+                                crate::controls::menu_padding(ui);
                                 ui.label(RichText::new(s.columns).weak());
                                 let all: Vec<String> = DEFAULT_COLUMNS
                                     .iter()
